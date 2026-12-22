@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hanzi Recall — Chinese Character & Radical Memory Studio</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;700&family=Noto+Serif+TC:wght@500;700&display=swap');
+
+    :root {
+      --bg-deep: #0b0d12;
+      --bg-surface: #14171f;
+      --cinnabar: #e05240;
+      --jade: #34b38a;
+      --gold: #d8b45a;
+      --ivory: #f5f2eb;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(224, 82, 64, 0.14), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(216, 180, 90, 0.11), transparent 36%),
+        radial-gradient(circle at 50% 92%, rgba(52, 179, 138, 0.09), transparent 40%),
+        var(--bg-deep);
+      color: var(--ivory);
+      min-height: 100vh;
+    }
+
+    .font-display { font-family: 'Cinzel', Georgia, serif; letter-spacing: 0.04em; }
+    .font-hanzi-sc { font-family: 'Noto Serif SC', 'PingFang SC', 'Microsoft YaHei', serif; }
+    .font-hanzi-tc { font-family: 'Noto Serif TC', 'PingFang TC', 'Microsoft JhengHei', serif; }
+
+    /* 3D Flashcard Flip (WebKit / iOS Safari safe) */
+    .card-scene {
+      perspective: 1400px;
+      -webkit-perspective: 1400px;
+    }
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 400px;
+      transform-style: preserve-3d;
+      -webkit-transform-style: preserve-3d;
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+      cursor: pointer;
+    }
+    @media (min-width: 640px) {
+      .card-inner { height: 360px; }
+    }
+    .card-inner.is-flipped {
+      transform: rotateY(180deg);
+      -webkit-transform: rotateY(180deg);
+    }
+    .card-face {
+      position: absolute !important;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 1.5rem;
+      overflow: hidden;
+    }
+    .card-front { transform: rotateY(0deg); -webkit-transform: rotateY(0deg); z-index: 2; }
+    .card-back { transform: rotateY(180deg); -webkit-transform: rotateY(180deg); z-index: 1; }
+    .card-inner.is-flipped .card-front { z-index: 1; pointer-events: none; }
+    .card-inner.is-flipped .card-back { z-index: 2; pointer-events: auto; }
+    .card-inner:not(.is-flipped) .card-back { pointer-events: none; }
+
+    .hanzi-frame:not(.card-face) { position: relative; }
+    .hanzi-frame::before {
+      content: "";
+      position: absolute;
+      inset: 10px;
+      border: 1px solid rgba(216, 180, 90, 0.30);
+      border-radius: 1.05rem;
+      pointer-events: none;
+    }
+    .hanzi-frame::after {
+      content: "";
+      position: absolute;
+      inset: 14px;
+      border: 1px dashed rgba(224, 82, 64, 0.18);
+      border-radius: 0.85rem;
+      pointer-events: none;
+    }
+
+    .tab-btn.active {
+      background: rgba(224, 82, 64, 0.16);
+      color: #ffd5cd;
+      border-color: rgba(224, 82, 64, 0.55);
+    }
+    .pill-btn.active {
+      background: rgba(216, 180, 90, 0.2);
+      color: #fbe6a4;
+      border-color: rgba(216, 180, 90, 0.55);
+    }
+    .deck-btn.active {
+      background: rgba(52, 179, 138, 0.18);
+      color: #a9f0d6;
+      border-color: rgba(52, 179, 138, 0.55);
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0b0d12; }
+    ::-webkit-scrollbar-thumb { background: #2c3140; border-radius: 999px; }
+  </style>
+</head>
+<body class="pb-16 text-slate-100 antialiased">
+
+  <!-- HEADER -->
+  <header class="sticky top-0 z-30 border-b border-white/10 bg-[#0b0d12]/85 backdrop-blur-md">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <div class="flex items-center gap-3">
+        <div class="font-hanzi-sc flex h-10 w-10 items-center justify-center rounded-xl border border-rose-400/45 bg-rose-500/15 text-xl font-bold text-rose-200 shadow-lg">字</div>
+        <div>
+          <h1 class="font-display text-lg font-bold tracking-wider text-amber-50 sm:text-xl">Hanzi Recall</h1>
+          <p class="text-[11px] text-slate-400">138 Core Vocabulary · 214 Kangxi Radicals · 24 Sentences</p>
+        </div>
+      </div>
+
+      <nav class="flex flex-wrap items-center gap-1.5" role="tablist">
+        <button data-tab="flashcards" class="tab-btn active flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/10">
+          <i data-lucide="layers" class="h-3.5 w-3.5"></i> Flashcards
+        </button>
+        <button data-tab="quiz" class="tab-btn flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/10">
+          <i data-lucide="sparkles" class="h-3.5 w-3.5"></i> Quiz
+        </button>
+        <button data-tab="gallery" class="tab-btn flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/10">
+          <i data-lucide="layout-grid" class="h-3.5 w-3.5"></i> Gallery
+        </button>
+        <button data-tab="guide" class="tab-btn flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/10">
+          <i data-lucide="book-open" class="h-3.5 w-3.5"></i> Guide
+        </button>
+      </nav>
+    </div>
+
+    <!-- Mastery Progress Bar -->
+    <div class="border-t border-white/5 bg-black/25">
+      <div class="mx-auto flex max-w-6xl items-center gap-3 px-4 py-1.5 sm:px-6">
+        <span id="mastery-deck-label" class="text-[11px] font-medium text-slate-400">Core Vocab Mastery:</span>
+        <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+          <div id="mastery-bar" class="h-full rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <span id="mastery-stats" class="text-[11px] font-semibold text-amber-200">0 / 138 (0%)</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-6xl px-4 pt-5 sm:px-6">
+
+    <!-- SHARED DECK & SCRIPT CONTROLS -->
+    <div id="shared-controls" class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#14171f]/90 p-3">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button data-deck="vocab" class="deck-btn active rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-slate-200 transition hover:bg-white/10">Core Vocab (138)</button>
+        <button data-deck="radicals" class="deck-btn rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-slate-200 transition hover:bg-white/10">214 Radicals</button>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="script-mode" aria-label="Script mode" class="rounded-lg border border-white/15 bg-[#0b0d12] px-2.5 py-1 text-xs text-slate-200 focus:border-amber-400/60 focus:outline-none">
+          <option value="simp">Simplified Front</option>
+          <option value="trad">Traditional Front</option>
+        </select>
+        <select id="category-filter" aria-label="Filter by category or stroke count" class="rounded-lg border border-white/15 bg-[#0b0d12] px-2.5 py-1 text-xs text-slate-200 focus:border-amber-400/60 focus:outline-none"></select>
+        <select id="status-filter" aria-label="Filter by status" class="rounded-lg border border-white/15 bg-[#0b0d12] px-2.5 py-1 text-xs text-slate-200 focus:border-amber-400/60 focus:outline-none">
+          <option value="all">All Status</option>
+          <option value="new">Unseen</option>
+          <option value="review">Needs Review</option>
+          <option value="learning">Learning</option>
+          <option value="mastered">Mastered</option>
+        </select>
+        <button id="btn-reset-open" class="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-300 hover:bg-white/10">Reset</button>
+      </div>
+    </div>
+
+    <!-- VIEW 1: FLASHCARDS -->
+    <section id="view-flashcards">
+      <div class="mx-auto max-w-2xl">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span id="fc-counter" class="font-medium text-slate-300">Card 1 of 138</span>
+          <div class="flex items-center gap-3">
+            <label class="flex cursor-pointer items-center gap-1.5 text-slate-300">
+              <input id="toggle-hint" type="checkbox" class="accent-amber-400"> Show Pinyin Hint
+            </label>
+            <button id="btn-shuffle" class="flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-slate-200 hover:bg-white/10">
+              <i data-lucide="shuffle" class="h-3.5 w-3.5"></i> Shuffle
+            </button>
+          </div>
+        </div>
+
+        <div id="flashcard-empty" class="hidden rounded-3xl border border-white/10 bg-[#14171f] p-10 text-center">
+          <p class="font-display text-lg text-amber-100">No matching cards</p>
+          <p class="mt-1 text-xs text-slate-400">Try clearing your category or status filter.</p>
+        </div>
+
+        <div id="flashcard-stage">
+          <div class="card-scene">
+            <div id="fc-inner" class="card-inner" tabindex="0" role="button" aria-label="Flip Chinese flashcard">
+              <!-- FRONT: Strictly Chinese character(s) -->
+              <div id="fc-front" class="card-face card-front hanzi-frame flex h-full w-full flex-col items-center justify-between border border-amber-300/35 bg-gradient-to-br from-[#191d28] to-[#11131b] p-6 text-center shadow-2xl">
+                <div class="flex w-full items-center justify-between text-[11px] font-semibold uppercase tracking-widest">
+                  <span id="fc-front-cat" class="rounded-full border border-rose-400/35 bg-rose-500/10 px-2.5 py-0.5 text-rose-200">NUMBERS</span>
+                  <span id="fc-front-status" class="rounded-full bg-slate-500/20 px-2.5 py-0.5 text-[10px] font-semibold text-slate-200">Unseen</span>
+                </div>
+
+                <div class="flex flex-col items-center justify-center px-2">
+                  <p id="fc-front-num" class="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-300/85"></p>
+                  <div id="fc-front-char" class="font-hanzi-sc my-2 text-6xl font-bold leading-tight text-amber-50 sm:text-7xl">一</div>
+                  <p id="fc-front-hint" class="mt-1 hidden rounded-full border border-amber-300/30 bg-amber-400/10 px-3 py-0.5 text-xs font-medium text-amber-100"></p>
+                </div>
+
+                <div class="flex items-center gap-1.5 text-[11px] text-slate-400">
+                  <i data-lucide="pointer" class="h-3.5 w-3.5"></i> Tap card or press <kbd class="rounded border border-white/15 bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-slate-200">Space</kbd> to flip
+                </div>
+              </div>
+
+              <!-- BACK: Definition, Pinyin, Pronunciation, Radical & Notes -->
+              <div id="fc-back" class="card-face card-back hanzi-frame flex h-full w-full flex-col justify-between border border-amber-300/45 bg-gradient-to-br from-[#1b202d] to-[#12151e] p-6 shadow-2xl">
+                <div class="flex items-center justify-between gap-2">
+                  <span id="fc-back-meta" class="text-[11px] font-semibold uppercase tracking-widest text-amber-300">NUMBERS</span>
+                  <button id="fc-speak-btn" type="button" class="flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/25">
+                    <i data-lucide="volume-2" class="h-3.5 w-3.5"></i> Speak
+                  </button>
+                </div>
+
+                <div class="my-1.5 flex flex-1 flex-col justify-center gap-2.5">
+                  <div>
+                    <p class="text-[10px] font-semibold uppercase tracking-widest text-slate-400">Meaning</p>
+                    <h2 id="fc-back-en" class="font-display mt-0.5 text-2xl font-bold text-amber-50 sm:text-[26px]">one</h2>
+                    <p id="fc-back-pinyin" class="mt-0.5 text-sm font-semibold text-rose-300"></p>
+                  </div>
+
+                  <p id="fc-back-note" class="line-clamp-3 text-xs leading-relaxed text-slate-200 sm:text-[13px]"></p>
+
+                  <div class="grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-[11px]">
+                    <div class="truncate">
+                      <span id="fc-back-slot1-label" class="block text-[9px] uppercase tracking-wider text-slate-400">Radical</span>
+                      <span id="fc-back-slot1" class="font-medium text-slate-100"></span>
+                    </div>
+                    <div class="truncate">
+                      <span id="fc-back-slot2-label" class="block text-[9px] uppercase tracking-wider text-slate-400">Traditional</span>
+                      <span id="fc-back-slot2" class="font-medium text-slate-100"></span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-between text-[11px] text-slate-400">
+                  <span id="fc-back-alt" class="text-amber-200/80"></span>
+                  <span>Tap or press Space to flip</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Recall Rating Buttons -->
+          <div class="mt-4 grid grid-cols-3 gap-2.5">
+            <button data-rate="review" class="flex flex-col items-center justify-center rounded-xl border border-rose-400/35 bg-rose-500/10 py-2.5 text-rose-200 transition hover:bg-rose-500/20">
+              <span class="text-xs font-semibold">Needs Review</span>
+              <span class="text-[10px] opacity-75">Key: 1</span>
+            </button>
+            <button data-rate="learning" class="flex flex-col items-center justify-center rounded-xl border border-amber-400/35 bg-amber-500/10 py-2.5 text-amber-200 transition hover:bg-amber-500/20">
+              <span class="text-xs font-semibold">Learning</span>
+              <span class="text-[10px] opacity-75">Key: 2</span>
+            </button>
+            <button data-rate="mastered" class="flex flex-col items-center justify-center rounded-xl border border-emerald-400/35 bg-emerald-500/10 py-2.5 text-emerald-200 transition hover:bg-emerald-500/20">
+              <span class="text-xs font-semibold">Mastered</span>
+              <span class="text-[10px] opacity-75">Key: 3</span>
+            </button>
+          </div>
+
+          <!-- Prev / Next -->
+          <div class="mt-3 flex items-center justify-between">
+            <button id="btn-prev" class="flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-medium text-slate-200 hover:bg-white/10">
+              <i data-lucide="chevron-left" class="h-4 w-4"></i> Previous
+            </button>
+            <button id="btn-next" class="flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-medium text-slate-200 hover:bg-white/10">
+              Next <i data-lucide="chevron-right" class="h-4 w-4"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: QUIZ MODE -->
+    <section id="view-quiz" class="hidden">
+      <div class="mx-auto max-w-2xl">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#14171f]/90 p-3.5">
+          <select id="quiz-mode" aria-label="Quiz mode" class="rounded-lg border border-white/15 bg-[#0b0d12] px-3 py-1.5 text-xs font-medium text-slate-100 focus:border-amber-400/60 focus:outline-none">
+            <option value="char-to-en">Character → Meaning</option>
+            <option value="en-to-char">Meaning → Character</option>
+            <option value="char-to-pinyin">Character → Pinyin</option>
+            <option value="char-to-radical">Character → Radical (Vocab)</option>
+          </select>
+          <div class="flex items-center gap-4 text-xs">
+            <div><span class="text-slate-400">Score:</span> <strong id="quiz-score" class="text-emerald-300">0 / 0</strong></div>
+            <div><span class="text-slate-400">Streak:</span> <strong id="quiz-streak" class="text-amber-300">0 🔥</strong></div>
+          </div>
+        </div>
+
+        <div class="hanzi-frame rounded-3xl border border-amber-300/35 bg-[#151822] p-6 shadow-2xl sm:p-8">
+          <div class="flex items-center justify-between text-[11px] font-semibold uppercase tracking-widest text-amber-300">
+            <span id="quiz-prompt-label">Select the English meaning</span>
+            <span id="quiz-q-badge" class="rounded-full border border-white/15 px-2.5 py-0.5 text-slate-300">Q1</span>
+          </div>
+          <div id="quiz-prompt-body" class="my-5 text-center"></div>
+          <div id="quiz-options" class="grid grid-cols-1 gap-2.5 sm:grid-cols-2"></div>
+          <div id="quiz-feedback" class="mt-4 hidden rounded-xl border p-3.5 text-xs leading-relaxed"></div>
+          <div class="mt-5 flex justify-end">
+            <button id="btn-quiz-next" class="hidden items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-amber-300">
+              Next Question <i data-lucide="arrow-right" class="h-3.5 w-3.5"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: GALLERY -->
+    <section id="view-gallery" class="hidden">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="relative flex-1 min-w-[220px] max-w-md">
+          <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+          <input id="gallery-search" type="search" placeholder="Search English, pinyin, hanzi, or radical #…" class="w-full rounded-xl border border-white/15 bg-[#14171f] py-2 pl-9 pr-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amber-400/60 focus:outline-none">
+        </div>
+        <span id="gallery-count" class="text-xs font-medium text-slate-400">Showing 138 items</span>
+      </div>
+      <div id="gallery-grid" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"></div>
+    </section>
+
+    <!-- VIEW 4: GUIDE (24 Sentences + Structures + Six Scripts) -->
+    <section id="view-guide" class="hidden space-y-8">
+      <div>
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="font-display text-xl font-semibold text-amber-100">24 Annotated Practice Sentences</h2>
+            <p class="mt-1 text-xs text-slate-400">Tap Speak on any sentence to hear Mandarin pronunciation.</p>
+          </div>
+          <select id="sentence-cat-filter" class="rounded-lg border border-white/15 bg-[#14171f] px-3 py-1.5 text-xs text-slate-200 focus:border-amber-400/60 focus:outline-none"></select>
+        </div>
+        <div id="guide-sentences" class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2"></div>
+      </div>
+
+      <div>
+        <h2 class="font-display text-xl font-semibold text-amber-100">Character Structures &amp; Symmetry</h2>
+        <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div class="rounded-xl border border-white/10 bg-[#14171f]/90 p-4"><p class="text-xs font-semibold text-amber-200">Simple Characters</p><p class="mt-1 text-xs text-slate-400">Few brush strokes forming a single unit.</p><p class="font-hanzi-sc mt-2 text-lg text-slate-100">人 · 天 · 大 · 小 · 木 · 火</p></div>
+          <div class="rounded-xl border border-white/10 bg-[#14171f]/90 p-4"><p class="text-xs font-semibold text-amber-200">Upper &amp; Lower Parts</p><p class="mt-1 text-xs text-slate-400">Components stacked vertically.</p><p class="font-hanzi-sc mt-2 text-lg text-slate-100">思 (sī) · 零 (líng)</p></div>
+          <div class="rounded-xl border border-white/10 bg-[#14171f]/90 p-4"><p class="text-xs font-semibold text-amber-200">Left &amp; Right Parts</p><p class="mt-1 text-xs text-slate-400">Radical and sound/meaning side by side.</p><p class="font-hanzi-sc mt-2 text-lg text-slate-100">如 (rú) · 林 (lín) · 明 (míng)</p></div>
+          <div class="rounded-xl border border-white/10 bg-[#14171f]/90 p-4"><p class="text-xs font-semibold text-amber-200">Inner &amp; Outer Parts</p><p class="mt-1 text-xs text-slate-400">Outer frame enclosing an inner component.</p><p class="font-hanzi-sc mt-2 text-lg text-slate-100">网 (wǎng) · 国 (guó)</p></div>
+          <div class="rounded-xl border border-white/10 bg-[#14171f]/90 p-4"><p class="text-xs font-semibold text-amber-200">Upper, Central &amp; Lower</p><p class="mt-1 text-xs text-slate-400">Three-tier vertical composition.</p><p class="font-hanzi-sc mt-2 text-lg text-slate-100">莫 (mò)</p></div>
+          <div class="rounded-xl border border-white/10 bg-[#14171f]/90 p-4"><p class="text-xs font-semibold text-amber-200">Left, Central &amp; Right</p><p class="mt-1 text-xs text-slate-400">Three horizontal columns in one character.</p><p class="font-hanzi-tc mt-2 text-lg text-slate-100">樹 (shù, traditional)</p></div>
+        </div>
+      </div>
+
+      <div>
+        <h2 class="font-display text-xl font-semibold text-amber-100">The Six Scripts (六书)</h2>
+        <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div class="rounded-xl border border-white/10 bg-[#14171f]/90 p-4"><p class="text-xs font-semibold text-rose-200">Pictographs · 象形 (xiàngxíng)</p><p class="mt-1 text-xs text-slate-300">Simplified line drawings of physical objects, e.g., <span class="font-hanzi-sc text-sm text-amber-100">山</span> (mountain).</p></div>
+          <div class="rounded-xl border border-white/10 bg-[#14171f]/90 p-4"><p class="text-xs font-semibold text-rose-200">Ideographs · 指事 / 表意 (zhǐshì)</p><p class="mt-1 text-xs text-slate-300">Abstract concepts expressed directly with marks, e.g., <span class="font-hanzi-sc text-sm text-amber-100">上</span> / <span class="font-hanzi-sc text-sm text-amber-100">下</span>.</p></div>
+          <div class="rounded-xl border border-white/10 bg-[#14171f]/90 p-4"><p class="text-xs font-semibold text-rose-200">Compound Ideographs · 会意 (huìyì)</p><p class="mt-1 text-xs text-slate-300">Joined meanings: <span class="font-hanzi-sc text-sm text-amber-100">日</span> (sun) + <span class="font-hanzi-sc text-sm text-amber-100">月</span> (moon) = <span class="font-hanzi-sc text-sm text-amber-100">明</span> (bright).</p></div>
+          <div class="rounded-xl border border-white/10 bg-[#14171f]/90 p-4"><p class="text-xs font-semibold text-rose-200">Phonetic Compounds · 形声 (xíngshēng)</p><p class="mt-1 text-xs text-slate-300">Meaning radical + sound component, e.g., <span class="font-hanzi-sc text-sm text-amber-100">蛄</span> (虫 insect + 古 gǔ).</p></div>
+          <div class="rounded-xl border border-white/10 bg-[#14171f]/90 p-4"><p class="text-xs font-semibold text-rose-200">Derivative Cognates · 轉注 (zhuǎnzhù)</p><p class="mt-1 text-xs text-slate-300">Related characters with reciprocal or mutually explanatory meanings.</p></div>
+          <div class="rounded-xl border border-white/10 bg-[#14171f]/90 p-4"><p class="text-xs font-semibold text-rose-200">Phonetic Loans · 假借 (jiǎjiè)</p><p class="mt-1 text-xs text-slate-300">Characters borrowed for their homophone sound to write abstract words.</p></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- DETAIL MODAL -->
+  <div id="detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
+    <div class="hanzi-frame relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-amber-300/40 bg-[#151822] p-6 shadow-2xl">
+      <button id="modal-close" aria-label="Close modal" class="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"><i data-lucide="x" class="h-5 w-5"></i></button>
+      <div class="flex items-center gap-4">
+        <div id="modal-char" class="font-hanzi-sc flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-amber-300/35 bg-black/30 text-4xl font-bold text-amber-100"></div>
+        <div>
+          <p id="modal-meta" class="text-[11px] font-semibold uppercase tracking-widest text-amber-300"></p>
+          <h3 id="modal-en" class="font-display text-2xl font-bold text-amber-50"></h3>
+          <p id="modal-pinyin" class="mt-0.5 text-sm font-semibold text-rose-300"></p>
+          <button id="modal-speak" class="mt-2 inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/25">
+            <i data-lucide="volume-2" class="h-3 w-3"></i> Pronounce
+          </button>
+        </div>
+      </div>
+      <p id="modal-note" class="mt-4 text-sm leading-relaxed text-slate-200"></p>
+      <div class="mt-4 grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-black/25 p-3 text-xs">
+        <div><span id="modal-s1-label" class="block text-[10px] uppercase tracking-wider text-slate-400">Radical</span><span id="modal-s1" class="font-medium text-slate-100"></span></div>
+        <div><span id="modal-s2-label" class="block text-[10px] uppercase tracking-wider text-slate-400">Traditional</span><span id="modal-s2" class="font-medium text-slate-100"></span></div>
+      </div>
+      <div class="mt-5 grid grid-cols-4 gap-2">
+        <button data-modal-rate="new" class="rounded-lg border border-slate-500/40 bg-slate-500/10 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-slate-500/20">Unseen</button>
+        <button data-modal-rate="review" class="rounded-lg border border-rose-400/40 bg-rose-500/10 py-1.5 text-[11px] font-medium text-rose-200 hover:bg-rose-500/20">Review</button>
+        <button data-modal-rate="learning" class="rounded-lg border border-amber-400/40 bg-amber-500/10 py-1.5 text-[11px] font-medium text-amber-200 hover:bg-amber-500/20">Learning</button>
+        <button data-modal-rate="mastered" class="rounded-lg border border-emerald-400/40 bg-emerald-500/10 py-1.5 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/20">Mastered</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESET CONFIRM MODAL -->
+  <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-2xl border border-white/15 bg-[#151822] p-6 text-center shadow-2xl">
+      <h3 class="font-display text-lg font-semibold text-amber-100">Reset Progress?</h3>
+      <p class="mt-2 text-xs leading-relaxed text-slate-300">Clears mastery status for both Core Vocabulary and Kangxi Radicals plus your quiz score.</p>
+      <div class="mt-5 flex justify-center gap-3">
+        <button id="btn-reset-cancel" class="rounded-xl border border-white/15 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-white/10">Cancel</button>
+        <button id="btn-reset-confirm" class="rounded-xl bg-rose-500 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-400">Reset All</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 z-50 -translate-x-1/2 translate-y-4 rounded-full border border-amber-300/40 bg-[#181c28] px-4 py-2 text-xs font-medium text-amber-100 opacity-0 shadow-xl transition-all duration-300"></div>
+
+  <script>
+    const VOCAB = [{"id": "v0", "deck": "vocab", "en": "zero", "simp": "零", "trad": "零", "pinyin": "líng", "phon": "leeng", "radical": "雨 #173", "cat": "NUMBERS", "note": "Used for 0 in counting and numbers; Arabic numerals are also widely used in China."}, {"id": "v1", "deck": "vocab", "en": "one", "simp": "一", "trad": "一", "pinyin": "yī", "phon": "ee", "radical": "一 #1", "cat": "NUMBERS", "note": "Simplest character with a single horizontal brush stroke; the radical is the character itself."}, {"id": "v2", "deck": "vocab", "en": "two", "simp": "二", "trad": "二", "pinyin": "èr", "phon": "are", "radical": "二 #7", "cat": "NUMBERS", "note": "Two horizontal lines. When counting before a classifier (measure word), use 两 (liǎng) instead."}, {"id": "v3", "deck": "vocab", "en": "three", "simp": "三", "trad": "三", "pinyin": "sān", "phon": "sahn", "radical": "一 #1", "cat": "NUMBERS", "note": "Three horizontal strokes stacked vertically."}, {"id": "v4", "deck": "vocab", "en": "four", "simp": "四", "trad": "四", "pinyin": "sì", "phon": "suh", "radical": "囗 #31", "cat": "NUMBERS", "note": "Written with five strokes. Considered unlucky because it sounds like 死 (sǐ, death), so it is avoided on phone numbers."}, {"id": "v5", "deck": "vocab", "en": "five", "simp": "五", "trad": "五", "pinyin": "wǔ", "phon": "woo", "radical": "二 #7", "cat": "NUMBERS", "note": "Basic numeral 5."}, {"id": "v6", "deck": "vocab", "en": "six", "simp": "六", "trad": "六", "pinyin": "liù", "phon": "lyo", "radical": "亠 #8", "cat": "NUMBERS", "note": "Basic numeral 6."}, {"id": "v7", "deck": "vocab", "en": "seven", "simp": "七", "trad": "七", "pinyin": "qī", "phon": "chee", "radical": "一 #1", "cat": "NUMBERS", "note": "Placed before 月 (yuè, month) to write 七月 (July, the seventh month)."}, {"id": "v8", "deck": "vocab", "en": "eight", "simp": "八", "trad": "八", "pinyin": "bā", "phon": "bah", "radical": "八 #12", "cat": "NUMBERS", "note": "Auspicious homonym for 发 (fā, to prosper/become wealthy); the Beijing Olympics opened on 8/8/2008 at 8:00 p.m."}, {"id": "v9", "deck": "vocab", "en": "nine", "simp": "九", "trad": "九", "pinyin": "jiǔ", "phon": "jyoe", "radical": "乙 #5", "cat": "NUMBERS", "note": "Written with only two strokes: a top-to-bottom diagonal, then a horizontal stroke swooping down into a hook."}, {"id": "v10", "deck": "vocab", "en": "ten", "simp": "十", "trad": "十", "pinyin": "shí", "phon": "shir", "radical": "十 #24", "cat": "NUMBERS", "note": "Basic numeral 10; combines with 1–9 to form 11–99."}, {"id": "v11", "deck": "vocab", "en": "two (before classifier)", "simp": "两", "trad": "兩", "pinyin": "liǎng", "phon": "lyahng", "radical": "一 #1", "cat": "NUMBERS", "note": "Replaces 二 (èr) before classifiers, e.g., 两本书 (liǎng běn shū, two books)."}, {"id": "v12", "deck": "vocab", "en": "person", "simp": "人", "trad": "人", "pinyin": "rén", "phon": "run", "radical": "人 #9", "cat": "CORE CHARACTERS", "note": "Simple character whose left-side radical form 亻 appears in 你 (you), 他 (he), and 做 (do/make)."}, {"id": "v13", "deck": "vocab", "en": "sky / day / heaven", "simp": "天", "trad": "天", "pinyin": "tiān", "phon": "tyan", "radical": "大 #37", "cat": "NATURE & WEATHER", "note": "Appears in 白天 (bái tiān, daytime), 今天 (today), 晴天 (clear day), and 阴天 (overcast)."}, {"id": "v14", "deck": "vocab", "en": "big / large", "simp": "大", "trad": "大", "pinyin": "dà", "phon": "dah", "radical": "大 #37", "cat": "ADJECTIVES", "note": "Used in 大风 (dàfēng, gusty winds), 风很大 (windy), and 大厅 (lobby)."}, {"id": "v15", "deck": "vocab", "en": "small / little", "simp": "小", "trad": "小", "pinyin": "xiǎo", "phon": "shyaow", "radical": "小 #42", "cat": "ADJECTIVES", "note": "Used in 小猫 (kitten), 小费 (tip), and 小提琴 (violin)."}, {"id": "v16", "deck": "vocab", "en": "up / above / attend", "simp": "上", "trad": "上", "pinyin": "shàng", "phon": "shahng", "radical": "一 #1", "cat": "CORE CHARACTERS", "note": "Points upward above a baseline; used in 上课 (go to class), 晚上 (evening), and 上海 (Shanghai)."}, {"id": "v17", "deck": "vocab", "en": "down / below / next", "simp": "下", "trad": "下", "pinyin": "xià", "phon": "shyah", "radical": "一 #1", "cat": "CORE CHARACTERS", "note": "Points downward below a baseline; used in 下雨 (to rain), 下雪 (to snow), and 下个礼拜 (next week)."}, {"id": "v18", "deck": "vocab", "en": "wood / tree", "simp": "木", "trad": "木", "pinyin": "mù", "phon": "moo", "radical": "木 #75", "cat": "NATURE & WEATHER", "note": "Originally depicted a tree with branches and roots; left-side radical in 板 (board), 林 (forest), and 树 (tree)."}, {"id": "v19", "deck": "vocab", "en": "fire", "simp": "火", "trad": "火", "pinyin": "huǒ", "phon": "hwaw", "radical": "火 #86", "cat": "NATURE & WEATHER", "note": "Combines with 山 (mountain) for 火山 (volcano) and with 车 (vehicle) for 火车 (train)."}, {"id": "v20", "deck": "vocab", "en": "mountain", "simp": "山", "trad": "山", "pinyin": "shān", "phon": "shahn", "radical": "山 #46", "cat": "NATURE & WEATHER", "note": "Resembles three mountain peaks. Forms 火山 (huǒshān, volcano) and 爬山 (pá shān, mountain climbing)."}, {"id": "v21", "deck": "vocab", "en": "water", "simp": "水", "trad": "水", "pinyin": "shuǐ", "phon": "shway", "radical": "水 #85", "cat": "NATURE & WEATHER", "note": "Left-side variant 氵 signals water-related concepts in 冰 (ice), 河 (river), 湖 (lake), 汗 (sweat), and 法 (law)."}, {"id": "v22", "deck": "vocab", "en": "sun / day", "simp": "日", "trad": "日", "pinyin": "rì", "phon": "jir", "radical": "日 #72", "cat": "NATURE & WEATHER", "note": "Combined with 月 (moon) to form 明 (míng, bright); also sits inside 白 (white) and at the top of 是 (to be)."}, {"id": "v23", "deck": "vocab", "en": "moon / month", "simp": "月", "trad": "月", "pinyin": "yuè", "phon": "yweh", "radical": "月 #74", "cat": "NATURE & WEATHER", "note": "Used after numbers 1–12 to name calendar months, such as 三月 (March) and 七月 (July)."}, {"id": "v24", "deck": "vocab", "en": "rain", "simp": "雨", "trad": "雨", "pinyin": "yǔ", "phon": "yew", "radical": "雨 #173", "cat": "NATURE & WEATHER", "note": "Appears compressed at the top of weather characters: 雹 (hail), 雷 (thunder), 露 (dew), and 雪 (snow)."}, {"id": "v25", "deck": "vocab", "en": "earth / soil", "simp": "土", "trad": "土", "pinyin": "tǔ", "phon": "too", "radical": "土 #32", "cat": "NATURE & WEATHER", "note": "Key component in 里 (inside) and 去 (to go); also appears in 土豆片 (tǔdòu piàn, potato chips)."}, {"id": "v26", "deck": "vocab", "en": "white", "simp": "白", "trad": "白", "pinyin": "bái", "phon": "bye", "radical": "白 #106", "cat": "COLORS & DESCRIPTIONS", "note": "Composed of slash stroke 丿 over 日 (sun). Forms 白天 (daytime), 白人 (Caucasian), and 白葡萄酒 (white wine)."}, {"id": "v27", "deck": "vocab", "en": "red", "simp": "红", "trad": "紅", "pinyin": "hóng", "phon": "hoong", "radical": "纟 #120", "cat": "COLORS & DESCRIPTIONS", "note": "Used in 红葡萄酒 (red wine) and 红烧豆腐 (braised bean curd in soy sauce)."}, {"id": "v28", "deck": "vocab", "en": "bright", "simp": "明", "trad": "明", "pinyin": "míng", "phon": "meeng", "radical": "日 #72", "cat": "ADJECTIVES", "note": "Classic compound ideograph (会意): 日 (sun) + 月 (moon) = bright. Used in 明年 (next year)."}, {"id": "v29", "deck": "vocab", "en": "ice", "simp": "冰", "trad": "冰", "pinyin": "bīng", "phon": "beeng", "radical": "冫 #15", "cat": "NATURE & WEATHER", "note": "Ice radical 冫 on the left + 水 (water). Appears in 冰镇的啤酒 (cold beer)."}, {"id": "v30", "deck": "vocab", "en": "river", "simp": "河", "trad": "河", "pinyin": "hé", "phon": "huh", "radical": "水 #85", "cat": "NATURE & WEATHER", "note": "Water radical 氵 on the left + phonetic component 可."}, {"id": "v31", "deck": "vocab", "en": "lake", "simp": "湖", "trad": "湖", "pinyin": "hú", "phon": "hoo", "radical": "水 #85", "cat": "NATURE & WEATHER", "note": "Water radical 氵 on the left + phonetic component 胡."}, {"id": "v32", "deck": "vocab", "en": "forest", "simp": "林", "trad": "林", "pinyin": "lín", "phon": "leen", "radical": "木 #75", "cat": "NATURE & WEATHER", "note": "Two 木 (tree) characters side by side create a forest."}, {"id": "v33", "deck": "vocab", "en": "tree", "simp": "树", "trad": "樹", "pinyin": "shù", "phon": "shoo", "radical": "木 #75", "cat": "NATURE & WEATHER", "note": "Traditional form 樹 demonstrates a left, central, and right composite layout with wood radical 木 on the left."}, {"id": "v34", "deck": "vocab", "en": "hail", "simp": "雹", "trad": "雹", "pinyin": "báo", "phon": "baow", "radical": "雨 #173", "cat": "NATURE & WEATHER", "note": "Squished rain radical 雨 sits on top of 包."}, {"id": "v35", "deck": "vocab", "en": "thunder", "simp": "雷", "trad": "雷", "pinyin": "léi", "phon": "lay", "radical": "雨 #173", "cat": "NATURE & WEATHER", "note": "Rain radical 雨 over 田 (field). Used in 雷雨 (léiyǔ, thunderstorm)."}, {"id": "v36", "deck": "vocab", "en": "dew", "simp": "露", "trad": "露", "pinyin": "lù", "phon": "loo", "radical": "雨 #173", "cat": "NATURE & WEATHER", "note": "Rain radical 雨 on top + 路 (lù, road/phonetic)."}, {"id": "v37", "deck": "vocab", "en": "sweat", "simp": "汗", "trad": "汗", "pinyin": "hàn", "phon": "hahn", "radical": "水 #85", "cat": "BODY & MIND", "note": "Water radical 氵 on the left + 干."}, {"id": "v38", "deck": "vocab", "en": "cricket (insect)", "simp": "蛄", "trad": "蛄", "pinyin": "gū", "phon": "goo", "radical": "虫 #142", "cat": "ANIMALS & NATURE", "note": "Textbook example of 形声 (phonetic compound): 虫 (insect radical) provides meaning, 古 (gǔ) provides sound."}, {"id": "v39", "deck": "vocab", "en": "snow", "simp": "雪", "trad": "雪", "pinyin": "xuě", "phon": "shweh", "radical": "雨 #173", "cat": "NATURE & WEATHER", "note": "Used in 下雪 (xiàxuě, snow) and 暴风雪 (bàofēngxuě, blizzard)."}, {"id": "v40", "deck": "vocab", "en": "wind", "simp": "风", "trad": "風", "pinyin": "fēng", "phon": "fuhng", "radical": "风 #182", "cat": "NATURE & WEATHER", "note": "Used in 大风 (gusty winds), 风很大 (windy), and 风景 (scenery)."}, {"id": "v41", "deck": "vocab", "en": "cloudy", "simp": "多云", "trad": "多雲", "pinyin": "duōyún", "phon": "dwaw-yewn", "radical": "夕 #36", "cat": "NATURE & WEATHER", "note": "Weather term alongside 晴朗 (sunny), 阴天 (overcast), 下雾 (fog), and 下毛毛雨 (drizzle)."}, {"id": "v42", "deck": "vocab", "en": "you", "simp": "你", "trad": "你", "pinyin": "nǐ", "phon": "nee", "radical": "人 #9", "cat": "PRONOUNS & PEOPLE", "note": "Person radical 亻 on the left. Core of 你好! (Hello!) and 你好吗? (How are you?)."}, {"id": "v43", "deck": "vocab", "en": "I / me", "simp": "我", "trad": "我", "pinyin": "wǒ", "phon": "waw", "radical": "戈 #62", "cat": "PRONOUNS & PEOPLE", "note": "First-person pronoun; add 们 (men) for 我们 (we). Add 的 (de) for 我的 (my)."}, {"id": "v44", "deck": "vocab", "en": "he / him", "simp": "他", "trad": "他", "pinyin": "tā", "phon": "tah", "radical": "人 #9", "cat": "PRONOUNS & PEOPLE", "note": "Pronounced identically to 她 (she); distinguished from 她 only in written characters."}, {"id": "v45", "deck": "vocab", "en": "she / her", "simp": "她", "trad": "她", "pinyin": "tā", "phon": "tah", "radical": "女 #38", "cat": "PRONOUNS & PEOPLE", "note": "Composed of 女 (female) + 也 (also). Identical in spoken pronunciation to 他 (he)."}, {"id": "v46", "deck": "vocab", "en": "who", "simp": "谁", "trad": "誰", "pinyin": "shéi", "phon": "shay", "radical": "讠 #149", "cat": "QUESTION WORDS", "note": "Speech radical 讠 on the left. Example: 你是谁? (Who are you?) or 谁有我的笔? (Who has my pen?)."}, {"id": "v47", "deck": "vocab", "en": "what", "simp": "什么", "trad": "甚麼", "pinyin": "shénme", "phon": "shummuh", "radical": "人 #9", "cat": "QUESTION WORDS", "note": "Combines with other words for 什么时候 (when) and 为什么 (why)."}, {"id": "v48", "deck": "vocab", "en": "where", "simp": "哪儿", "trad": "哪兒", "pinyin": "nǎr", "phon": "nar", "radical": "口 #30", "cat": "QUESTION WORDS", "note": "Used with 在 (at): 在哪儿? (Where?). Also 哪儿的话 (polite phrase rejecting a compliment)."}, {"id": "v49", "deck": "vocab", "en": "why", "simp": "为什么", "trad": "為甚麼", "pinyin": "wèishénme", "phon": "way-shummuh", "radical": "丶 #3", "cat": "QUESTION WORDS", "note": "Literally 'for what'. Placed before the verb: 你为什么要去中国?"}, {"id": "v50", "deck": "vocab", "en": "how", "simp": "怎么", "trad": "怎麼", "pinyin": "zěnme", "phon": "dzummuh", "radical": "心 #61", "cat": "QUESTION WORDS", "note": "Used in 你怎么样? (Nǐ zěnme yàng?, How's it going?)."}, {"id": "v51", "deck": "vocab", "en": "this", "simp": "这", "trad": "這", "pinyin": "zhè", "phon": "jay / juh", "radical": "辶 #162", "cat": "CORE CHARACTERS", "note": "Composed of 文 (writing) + 辶 (walking). Forms 这个 (this one) and 这里 (here)."}, {"id": "v52", "deck": "vocab", "en": "that", "simp": "那", "trad": "那", "pinyin": "nà", "phon": "nah", "radical": "邑 #163", "cat": "CORE CHARACTERS", "note": "City radical 阝 on the right. Forms 那个 (nàge, that one)."}, {"id": "v53", "deck": "vocab", "en": "inside / in", "simp": "里", "trad": "裏", "pinyin": "lǐ", "phon": "lee", "radical": "里 #166", "cat": "CORE CHARACTERS", "note": "Built from 日 (sun) and 土 (earth) inside. Also serves as a distance unit (1 li ≈ 0.5 km)."}, {"id": "v54", "deck": "vocab", "en": "male", "simp": "男", "trad": "男", "pinyin": "nán", "phon": "nahn", "radical": "田 #102", "cat": "PRONOUNS & PEOPLE", "note": "Combines 田 (field) on top of 力 (power/strength)."}, {"id": "v55", "deck": "vocab", "en": "female / woman", "simp": "女", "trad": "女", "pinyin": "nǚ", "phon": "nyew", "radical": "女 #38", "cat": "PRONOUNS & PEOPLE", "note": "Appears on the left side of 她 (she), 好 (good), and 如 (as/like)."}, {"id": "v56", "deck": "vocab", "en": "good / well", "simp": "好", "trad": "好", "pinyin": "hǎo", "phon": "how", "radical": "女 #38", "cat": "ADJECTIVES", "note": "女 (woman) + 子 (child). Core of 你好 (hello), 好吃 (delicious), 很好喝 (tasty drink), and 不好 (not good)."}, {"id": "v57", "deck": "vocab", "en": "no / not", "simp": "不", "trad": "不", "pinyin": "bù", "phon": "boo", "radical": "一 #1", "cat": "GRAMMAR & PARTICLES", "note": "Negates verbs and adjectives (不好, 不是). Pronounced bú before a 4th-tone syllable (如 不要 búyào)."}, {"id": "v58", "deck": "vocab", "en": "not have (negative particle)", "simp": "没", "trad": "沒", "pinyin": "méi", "phon": "may", "radical": "水 #85", "cat": "GRAMMAR & PARTICLES", "note": "Water radical 氵 + 几 + 又. Used before 有 (没有, don't have) and with 过 for past experience (没吃过)."}, {"id": "v59", "deck": "vocab", "en": "still / or / again", "simp": "还", "trad": "還", "pinyin": "hái", "phon": "hi", "radical": "辶 #162", "cat": "GRAMMAR & PARTICLES", "note": "Composed of 不 (no) + 辶 (walking). Combines with 有 (还有) to mean 'or' or 'in addition'."}, {"id": "v60", "deck": "vocab", "en": "to be", "simp": "是", "trad": "是", "pinyin": "shì", "phon": "shir", "radical": "日 #72", "cat": "CORE VERBS", "note": "Sun radical 日 at the top. Links nouns (熊猫是动物) and serves as 'Yes!' (Shì!). Omitted before predicate adjectives."}, {"id": "v61", "deck": "vocab", "en": "to have / there is", "simp": "有", "trad": "有", "pinyin": "yǒu", "phon": "yo", "radical": "月 #74", "cat": "CORE VERBS", "note": "Means both possession ('I have…') and existence ('There are…'). Always negated with 没 (没有), never 不."}, {"id": "v62", "deck": "vocab", "en": "to think / want", "simp": "想", "trad": "想", "pinyin": "xiǎng", "phon": "shyahng", "radical": "心 #61", "cat": "CORE VERBS", "note": "Most complex of the 100 core workbook characters (13 strokes); heart radical 心 sits at the bottom."}, {"id": "v63", "deck": "vocab", "en": "to think (thought)", "simp": "思", "trad": "思", "pinyin": "sī", "phon": "suh", "radical": "心 #61", "cat": "CORE VERBS", "note": "Upper part 田 (field) over lower part 心 (heart)."}, {"id": "v64", "deck": "vocab", "en": "heart", "simp": "心", "trad": "心", "pinyin": "xīn", "phon": "sheen", "radical": "心 #61", "cat": "BODY & MIND", "note": "Radical 61 (left-side variant 忄); underpins emotion and cognition characters like 想 and 思."}, {"id": "v65", "deck": "vocab", "en": "hand", "simp": "手", "trad": "手", "pinyin": "shǒu", "phon": "show", "radical": "手 #64", "cat": "BODY & MIND", "note": "Forms 手机 (shǒujī, cellphone = handheld device) and 手指 (finger); top part of 看 (to see)."}, {"id": "v66", "deck": "vocab", "en": "eye", "simp": "目", "trad": "目", "pinyin": "mù", "phon": "moo", "radical": "目 #109", "cat": "BODY & MIND", "note": "Bottom component of 看 (to see). Everyday word for eye is 眼睛 (yǎnjīng)."}, {"id": "v67", "deck": "vocab", "en": "mouth", "simp": "口", "trad": "口", "pinyin": "kǒu", "phon": "koe", "radical": "口 #30", "cat": "BODY & MIND", "note": "Radical in 吃 (eat), 喝 (drink), 叫 (call), and 听 (listen). Also used in 进出口 (import-export)."}, {"id": "v68", "deck": "vocab", "en": "nose", "simp": "鼻", "trad": "鼻", "pinyin": "bí", "phon": "bee", "radical": "鼻 #209", "cat": "BODY & MIND", "note": "One of the most complex radicals (14 strokes); everyday noun is 鼻子 (bízi)."}, {"id": "v69", "deck": "vocab", "en": "to snore", "simp": "鼾", "trad": "鼾", "pinyin": "hān", "phon": "hahn", "radical": "鼻 #209", "cat": "BODY & MIND", "note": "Notable as the only other character in Chinese that uses the complex nose radical 鼻."}, {"id": "v70", "deck": "vocab", "en": "to see / look", "simp": "看", "trad": "看", "pinyin": "kàn", "phon": "kahn", "radical": "目 #109", "cat": "CORE VERBS", "note": "Hand (手) raised above eye (目) to shield the sun and look. Used in 你看起来很棒! (You look great!)."}, {"id": "v71", "deck": "vocab", "en": "to listen / hear", "simp": "听", "trad": "聽", "pinyin": "tīng", "phon": "teeng", "radical": "口 #30", "cat": "CORE VERBS", "note": "Mouth 口 + axe 斤. Combines with 写 (write) to form 听写 (tīngxiě, dictation)."}, {"id": "v72", "deck": "vocab", "en": "to speak / say", "simp": "说", "trad": "說", "pinyin": "shuō", "phon": "shwaw", "radical": "讠 #149", "cat": "CORE VERBS", "note": "Speech radical 讠 on the left. Example: 你说中文吗? (Do you speak Chinese?)."}, {"id": "v73", "deck": "vocab", "en": "to write", "simp": "写", "trad": "寫", "pinyin": "xiě", "phon": "shyeh", "radical": "冖 #14", "cat": "CORE VERBS", "note": "Cover radical 冖 + 与. Forms 听写 (tīngxiě, dictation)."}, {"id": "v74", "deck": "vocab", "en": "to study / learn", "simp": "学", "trad": "學", "pinyin": "xué", "phon": "shweh", "radical": "子 #39", "cat": "CORE VERBS", "note": "Traditional form 學. Used in 学生 (student), 学期 (semester), and 你学什么? (What are you studying?)."}, {"id": "v75", "deck": "vocab", "en": "to eat", "simp": "吃", "trad": "吃", "pinyin": "chī", "phon": "chir", "radical": "口 #30", "cat": "CORE VERBS", "note": "Mouth 口 + beg 乞. Forms 吃饭 (eat a meal) and 好吃 (delicious). Use 喝 (drink) rather than 吃 for soup."}, {"id": "v76", "deck": "vocab", "en": "to drink", "simp": "喝", "trad": "喝", "pinyin": "hē", "phon": "huh", "radical": "口 #30", "cat": "CORE VERBS", "note": "Mouth radical 口 on the left. Used for 喝水 (drink water), 喝酒 (drink wine), and eating/drinking soup."}, {"id": "v77", "deck": "vocab", "en": "to go", "simp": "去", "trad": "去", "pinyin": "qù", "phon": "chyew", "radical": "厶 #28", "cat": "CORE VERBS", "note": "Earth 土 + private 厶. Example: 我去中国 (I am going to China)."}, {"id": "v78", "deck": "vocab", "en": "to come", "simp": "来", "trad": "來", "pinyin": "lái", "phon": "lye", "radical": "木 #75", "cat": "CORE VERBS", "note": "One 一 + rice 米. Forms 来路 (lái lù, origins) and 自己来 (zìjǐ lái, I'll take it myself)."}, {"id": "v79", "deck": "vocab", "en": "to enter / advance", "simp": "进", "trad": "進", "pinyin": "jìn", "phon": "jin", "radical": "辶 #162", "cat": "CORE VERBS", "note": "Walking radical 辶. Used in 进步 (make progress), 进犯 (invade), and 进出口 (import-export)."}, {"id": "v80", "deck": "vocab", "en": "to arrive", "simp": "到", "trad": "到", "pinyin": "dào", "phon": "daow", "radical": "刀 #18", "cat": "CORE VERBS", "note": "Knife radical 刂 on the right. Forms 到家 (arrive home), 倒立 (handstand), and 见到 (meet)."}, {"id": "v81", "deck": "vocab", "en": "to open / drive", "simp": "开", "trad": "開", "pinyin": "kāi", "phon": "kye", "radical": "廾 #55", "cat": "CORE VERBS", "note": "Originally depicted two hands opening a door. Forms 开车 (drive a car) and 开玩笑 (just kidding)."}, {"id": "v82", "deck": "vocab", "en": "to use", "simp": "用", "trad": "用", "pinyin": "yòng", "phon": "yoong", "radical": "用 #101", "cat": "CORE VERBS", "note": "Appears in 没有用 (méiyǒu yòng, useless) and 信用卡 (xìnyòngkǎ, credit card)."}, {"id": "v83", "deck": "vocab", "en": "to be called / hail", "simp": "叫", "trad": "叫", "pinyin": "jiào", "phon": "jyaow", "radical": "口 #30", "cat": "CORE VERBS", "note": "Mouth radical 口 on the left. Essential for 我叫… (My name is…) and 叫计程车 (hail a taxi)."}, {"id": "v84", "deck": "vocab", "en": "to buy", "simp": "买", "trad": "買", "pinyin": "mǎi", "phon": "my", "radical": "乙 #5", "cat": "CORE VERBS", "note": "3rd-tone dipping pronunciation; contrast carefully with 卖 (mài, to sell, 4th tone)."}, {"id": "v85", "deck": "vocab", "en": "to sell", "simp": "卖", "trad": "賣", "pinyin": "mài", "phon": "my", "radical": "十 #24", "cat": "CORE VERBS", "note": "4th-tone falling pronunciation; contrast with 买 (mǎi, to buy, 3rd tone)."}, {"id": "v86", "deck": "vocab", "en": "to know (a person)", "simp": "认识", "trad": "認識", "pinyin": "rènshi", "phon": "run-shir", "radical": "讠 #149", "cat": "CORE VERBS", "note": "Used for knowing or recognizing a person (distinct from 知道 for knowing a fact)."}, {"id": "v87", "deck": "vocab", "en": "to know (a fact)", "simp": "知道", "trad": "知道", "pinyin": "zhīdào", "phon": "jir-daow", "radical": "矢 #111", "cat": "CORE VERBS", "note": "Used for knowing facts or information (distinct from 认识 for people)."}, {"id": "v88", "deck": "vocab", "en": "to want / need", "simp": "要", "trad": "要", "pinyin": "yào", "phon": "yaow", "radical": "西 #146", "cat": "CORE VERBS", "note": "Used in 要不要 (do you want to?) and 我要叫计程车 (I'd like a taxi)."}, {"id": "v89", "deck": "vocab", "en": "to walk", "simp": "走路", "trad": "走路", "pinyin": "zǒulù", "phon": "dzoe-loo", "radical": "走 #156", "cat": "CORE VERBS", "note": "Literally 'walk road'; used for going on foot."}, {"id": "v90", "deck": "vocab", "en": "to cook", "simp": "做饭", "trad": "做飯", "pinyin": "zuò fàn", "phon": "dzwaw fahn", "radical": "人 #9", "cat": "CORE VERBS", "note": "Literally 'make rice/meal'; general term for cooking."}, {"id": "v91", "deck": "vocab", "en": "China", "simp": "中国", "trad": "中國", "pinyin": "Zhōngguó", "phon": "Joong-gwaw", "radical": "丨 #2", "cat": "PLACES & CULTURE", "note": "Literally 'Middle Kingdom'; 中 (center/middle) + 国 (country)."}, {"id": "v92", "deck": "vocab", "en": "France", "simp": "法国", "trad": "法國", "pinyin": "Fàguó", "phon": "Fah-gwaw", "radical": "水 #85", "cat": "PLACES & CULTURE", "note": "Literally 'country of laws', combining 法 (law/method) + 国 (country)."}, {"id": "v93", "deck": "vocab", "en": "method / law", "simp": "法", "trad": "法", "pinyin": "fǎ / fà", "phon": "fah", "radical": "水 #85", "cat": "PLACES & CULTURE", "note": "Water radical 氵 + 去 (to go). Appears in 书法 (shūfǎ, calligraphy) and 法国 (Fàguó, France)."}, {"id": "v94", "deck": "vocab", "en": "book / document / write", "simp": "书", "trad": "書", "pinyin": "shū", "phon": "shoo", "radical": "乙 #5", "cat": "ARTS & EDUCATION", "note": "Takes classifier 本 (běn), as in 两本书 (two books). Appears in 书法 (calligraphy) and 图书馆 (library)."}, {"id": "v95", "deck": "vocab", "en": "calligraphy", "simp": "书法", "trad": "書法", "pinyin": "shūfǎ", "phon": "shoo-fah", "radical": "乙 #5", "cat": "ARTS & EDUCATION", "note": "Literally 'the law of writing', practiced with a 毛笔 (writing brush) following 笔顺 (stroke order)."}, {"id": "v96", "deck": "vocab", "en": "writing / script", "simp": "文", "trad": "文", "pinyin": "wén", "phon": "wun", "radical": "文 #67", "cat": "ARTS & EDUCATION", "note": "Forms 中文 (Zhōngwén, Chinese language) and 文化 (wénhuà, culture); component inside 这 (this)."}, {"id": "v97", "deck": "vocab", "en": "museum", "simp": "博物馆", "trad": "博物館", "pinyin": "bówùguǎn", "phon": "baw-woo-gwahn", "radical": "十 #24", "cat": "PLACES & CULTURE", "note": "Example: 上海博物馆 (Shanghai Museum); often paired with 画廊 (huàláng, art gallery)."}, {"id": "v98", "deck": "vocab", "en": "restaurant", "simp": "饭馆", "trad": "飯館", "pinyin": "fànguǎn", "phon": "fahn-gwahn", "radical": "饣 #184", "cat": "FOOD & DINING", "note": "Eat radical 饣 on both characters in simplified form; e.g., 中国饭馆 (Chinese restaurant)."}, {"id": "v99", "deck": "vocab", "en": "egg drop soup", "simp": "蛋花汤", "trad": "蛋花湯", "pinyin": "dànhuā tāng", "phon": "dahn-hwah tahng", "radical": "虫 #142", "cat": "FOOD & DINING", "note": "Literally 'egg-flower soup'. Pair with 喝 (drink) rather than 吃 (eat)."}, {"id": "v100", "deck": "vocab", "en": "hot-and-sour soup", "simp": "酸辣汤", "trad": "酸辣湯", "pinyin": "suān là tāng", "phon": "swan lah tahng", "radical": "酉 #164", "cat": "FOOD & DINING", "note": "酸 (sour) + 辣 (spicy) + 汤 (soup). Described as 很好喝 (hěn hǎo hē, very tasty)."}, {"id": "v101", "deck": "vocab", "en": "braised bean curd", "simp": "红烧豆腐", "trad": "紅燒豆腐", "pinyin": "hóngshāo dòufu", "phon": "hoong-shaow doe-foo", "radical": "纟 #120", "cat": "FOOD & DINING", "note": "Classic tofu dish braised in soy sauce."}, {"id": "v102", "deck": "vocab", "en": "spicy eggplant with garlic", "simp": "鱼香茄子", "trad": "魚香茄子", "pinyin": "yúxiāng qiézi", "phon": "yew-shyang chyeh-dzuh", "radical": "鱼 #195", "cat": "FOOD & DINING", "note": "Literally 'fish-fragrant eggplant', seasoned with garlic, ginger, and chili."}, {"id": "v103", "deck": "vocab", "en": "sautéed string beans", "simp": "干煸四季豆", "trad": "乾煸四季豆", "pinyin": "gānbiān sìjìdòu", "phon": "gahn-byan suh-jee-doe", "radical": "干 #51", "cat": "FOOD & DINING", "note": "Dry-fried green beans; traditional 干 here corresponds to 乾."}, {"id": "v104", "deck": "vocab", "en": "beer", "simp": "啤酒", "trad": "啤酒", "pinyin": "píjiǔ", "phon": "pee-jyoe", "radical": "口 #30", "cat": "FOOD & DINING", "note": "Order cold beer as 冰镇的啤酒 (bīngzhèn de píjiǔ) with 花生米 (peanuts) or 土豆片 (chips)."}, {"id": "v105", "deck": "vocab", "en": "wine", "simp": "葡萄酒", "trad": "葡萄酒", "pinyin": "pútáo jiǔ", "phon": "poo-taow jyoe", "radical": "艹 #140", "cat": "FOOD & DINING", "note": "葡萄 (grapes) + 酒 (alcohol). Red wine: 红葡萄酒; white wine: 白葡萄酒."}, {"id": "v106", "deck": "vocab", "en": "vehicle / cart", "simp": "车", "trad": "車", "pinyin": "chē", "phon": "chuh", "radical": "车 #159", "cat": "TRAVEL & TRANSPORT", "note": "Builds 火车 (train = fire vehicle), 汽车 (car = vapor vehicle), and 出租车 (taxi = hire vehicle)."}, {"id": "v107", "deck": "vocab", "en": "train", "simp": "火车", "trad": "火車", "pinyin": "huǒchē", "phon": "hwaw-chuh", "radical": "火 #86", "cat": "TRAVEL & TRANSPORT", "note": "Literally 'fire vehicle'."}, {"id": "v108", "deck": "vocab", "en": "airplane", "simp": "飞机", "trad": "飛機", "pinyin": "fēijī", "phon": "fay-jee", "radical": "飞 #183", "cat": "TRAVEL & TRANSPORT", "note": "Literally 'flying machine'."}, {"id": "v109", "deck": "vocab", "en": "subway", "simp": "地铁", "trad": "地鐵", "pinyin": "dìtiě", "phon": "dee-tyeh", "radical": "土 #32", "cat": "TRAVEL & TRANSPORT", "note": "Literally 'underground iron'."}, {"id": "v110", "deck": "vocab", "en": "public bus", "simp": "公共汽车", "trad": "公共汽車", "pinyin": "gōnggòng qìchē", "phon": "goong-goong chee-chuh", "radical": "八 #12", "cat": "TRAVEL & TRANSPORT", "note": "Public (公共) + car/vapor-vehicle (汽车)."}, {"id": "v111", "deck": "vocab", "en": "taxi", "simp": "出租车", "trad": "出租車", "pinyin": "chūzū chē", "phon": "choo-dzoo chuh", "radical": "凵 #17", "cat": "TRAVEL & TRANSPORT", "note": "Literally 'hire vehicle'; also called 计程车 (jìchéngchē) especially in Taiwan."}, {"id": "v112", "deck": "vocab", "en": "evening / late", "simp": "晚", "trad": "晚", "pinyin": "wǎn", "phon": "wahn", "radical": "日 #72", "cat": "TIME & GREETINGS", "note": "Sun (日) + 免 ('remove') = without sun (evening). Forms 晚饭 (dinner), 晚霞 (sunset), and 晚安 (goodnight)."}, {"id": "v113", "deck": "vocab", "en": "morning / early", "simp": "早", "trad": "早", "pinyin": "zǎo", "phon": "dzaow", "radical": "日 #72", "cat": "TIME & GREETINGS", "note": "Sun 日 over 十. Used directly as a morning greeting: 早! (Zǎo!)."}, {"id": "v114", "deck": "vocab", "en": "cellphone", "simp": "手机", "trad": "手機", "pinyin": "shǒujī", "phon": "show-jee", "radical": "手 #64", "cat": "TECHNOLOGY & HOME", "note": "Literally 'handheld device'; 手 (hand) + 机 (machine)."}, {"id": "v115", "deck": "vocab", "en": "telephone", "simp": "电话", "trad": "電話", "pinyin": "diànhuà", "phon": "dyan-hwah", "radical": "田 #102", "cat": "TECHNOLOGY & HOME", "note": "Literally 'electric speech'. 打电话 (make a call), 电话会议 (conference call)."}, {"id": "v116", "deck": "vocab", "en": "laptop computer", "simp": "笔记本电脑", "trad": "筆記本電腦", "pinyin": "bǐjìběn diànnǎo", "phon": "bee-jee-bun dyan-naow", "radical": "竹 #118", "cat": "TECHNOLOGY & HOME", "note": "Literally 'notebook electric-brain'. Contrast with 台式电脑 (desktop computer)."}, {"id": "v117", "deck": "vocab", "en": "bedroom", "simp": "卧室", "trad": "臥室", "pinyin": "wòshì", "phon": "waw-shir", "radical": "臣 #131", "cat": "TECHNOLOGY & HOME", "note": "Bedroom furnishings include 床 (bed), 枕头 (pillow), 被子 (quilt), and 衣柜 (chest of drawers)."}, {"id": "v118", "deck": "vocab", "en": "panda", "simp": "熊猫", "trad": "熊貓", "pinyin": "xióngmāo", "phon": "shyoong-maow", "radical": "火 #86", "cat": "ANIMALS & NATURE", "note": "Literally 'bear-cat'; 灬 (four dots fire variant) appears at the bottom of 熊."}, {"id": "v119", "deck": "vocab", "en": "money", "simp": "钱", "trad": "錢", "pinyin": "qián", "phon": "chyan", "radical": "钅 #167", "cat": "SHOPPING & MONEY", "note": "Metal radical 钅 on the left. Currency units: 元/块 (dollar), 角/毛 (dime), 分 (cent)."}, {"id": "v120", "deck": "vocab", "en": "clothing", "simp": "衣服", "trad": "衣服", "pinyin": "yīfu", "phon": "ee-foo", "radical": "衣 #145", "cat": "SHOPPING & MONEY", "note": "Counted with classifier 件 (jiàn): 一件新衣服 (a piece of new clothing)."}, {"id": "v121", "deck": "vocab", "en": "hospital", "simp": "医院", "trad": "醫院", "pinyin": "yīyuàn", "phon": "ee-ywan", "radical": "匚 #22", "cat": "PLACES & CULTURE", "note": "Paired with 医生 (yīshēng, doctor) when seeking medical care."}, {"id": "v122", "deck": "vocab", "en": "erhu (two-stringed fiddle)", "simp": "二胡", "trad": "二胡", "pinyin": "èrhú", "phon": "are-hoo", "radical": "二 #7", "cat": "ARTS & EDUCATION", "note": "Traditional Chinese two-stringed bowed instrument, alongside 古筝 (gǔzhēng) and 琵琶 (pípā)."}, {"id": "v123", "deck": "vocab", "en": "net", "simp": "网", "trad": "網", "pinyin": "wǎng", "phon": "wahng", "radical": "网 #122", "cat": "CORE CHARACTERS", "note": "Model example of an inner-and-outer composite character."}, {"id": "v124", "deck": "vocab", "en": "as / like", "simp": "如", "trad": "如", "pinyin": "rú", "phon": "roo", "radical": "女 #38", "cat": "CORE CHARACTERS", "note": "Model example of a left-and-right composite character; used in 如果 (rúguǒ, if)."}, {"id": "v125", "deck": "vocab", "en": "do not / none", "simp": "莫", "trad": "莫", "pinyin": "mò", "phon": "maw", "radical": "艹 #140", "cat": "CORE CHARACTERS", "note": "Model example of a three-tier upper, central, and lower composite character."}, {"id": "v126", "deck": "vocab", "en": "painting / draw", "simp": "画", "trad": "畫", "pinyin": "huà", "phon": "hwah", "radical": "田 #102", "cat": "ARTS & EDUCATION", "note": "Used in 画廊 (gallery), 水彩画 (watercolor), and 素描画 (drawing)."}, {"id": "v127", "deck": "vocab", "en": "heavy traffic (idiom)", "simp": "车水马龙", "trad": "車水馬龍", "pinyin": "chēshuǐmǎlóng", "phon": "chuh-shway-mah-loong", "radical": "车 #159", "cat": "IDIOMS", "note": "Literally 'cars flowing like water and horses creating a line like a dragon'."}, {"id": "v128", "deck": "vocab", "en": "to give a warning (idiom)", "simp": "打草惊蛇", "trad": "打草驚蛇", "pinyin": "dǎcǎojīngshé", "phon": "dah-tsaow-jeeng-shuh", "radical": "手 #64", "cat": "IDIOMS", "note": "Literally 'to beat the grass to frighten the snake'."}, {"id": "v129", "deck": "vocab", "en": "cast pearls before swine (idiom)", "simp": "对牛弹琴", "trad": "對牛彈琴", "pinyin": "duìniútánqín", "phon": "dway-nyo-tahn-cheen", "radical": "寸 #41", "cat": "IDIOMS", "note": "Literally 'to play music to a cow' (futile explanation to an uncomprehending listener)."}, {"id": "v130", "deck": "vocab", "en": "bully using connections (idiom)", "simp": "狗仗人势", "trad": "狗仗人勢", "pinyin": "gǒuzhàngrénshì", "phon": "go-jahng-run-shir", "radical": "犭 #94", "cat": "IDIOMS", "note": "Literally 'the dog acts fierce when his master is present'."}, {"id": "v131", "deck": "vocab", "en": "volcano", "simp": "火山", "trad": "火山", "pinyin": "huǒshān", "phon": "hwaw-shahn", "radical": "火 #86", "cat": "NATURE & WEATHER", "note": "Literally 'fire mountain', combining 火 (fire) and 山 (mountain)."}, {"id": "v132", "deck": "vocab", "en": "to drive", "simp": "开车", "trad": "開車", "pinyin": "kāichē", "phon": "kye-chuh", "radical": "廾 #55", "cat": "TRAVEL & TRANSPORT", "note": "Literally 'to open a vehicle', combining 开 (open) and 车 (vehicle)."}, {"id": "v133", "deck": "vocab", "en": "dictation", "simp": "听写", "trad": "聽寫", "pinyin": "tīngxiě", "phon": "teeng-shyeh", "radical": "口 #30", "cat": "ARTS & EDUCATION", "note": "Combines 听 (to listen) + 写 (to write): listen and then write."}, {"id": "v134", "deck": "vocab", "en": "sunny", "simp": "晴朗", "trad": "晴朗", "pinyin": "qínglǎng", "phon": "cheeng-lahng", "radical": "日 #72", "cat": "NATURE & WEATHER", "note": "Sun radical 日 on the left of 晴; used alongside 晴天 (clear) and 阴天 (overcast)."}, {"id": "v135", "deck": "vocab", "en": "rainy / to rain", "simp": "下雨", "trad": "下雨", "pinyin": "xiàyǔ", "phon": "shyah-yew", "radical": "一 #1", "cat": "NATURE & WEATHER", "note": "Literally 'down rain'; contrast with 下雪 (to snow) and 下毛毛雨 (drizzle)."}, {"id": "v136", "deck": "vocab", "en": "doctor", "simp": "医生", "trad": "醫生", "pinyin": "yīshēng", "phon": "ee-shung", "radical": "匚 #22", "cat": "PLACES & CULTURE", "note": "Key medical vocabulary alongside 医院 (yīyuàn, hospital)."}, {"id": "v137", "deck": "vocab", "en": "passport", "simp": "护照", "trad": "護照", "pinyin": "hùzhào", "phon": "hoo-jaow", "radical": "手 #64", "cat": "TRAVEL & TRANSPORT", "note": "Literally 'protecting document'; appears in hotel check-in 把-sentences."}];
+    const RADICALS = [{"id": "r1", "deck": "radicals", "num": 1, "simp": "一", "trad": "一", "en": "one", "pinyin": "yī", "strokes": 1, "variants": "—"}, {"id": "r2", "deck": "radicals", "num": 2, "simp": "丨", "trad": "丨", "en": "line", "pinyin": "shù", "strokes": 1, "variants": "—"}, {"id": "r3", "deck": "radicals", "num": 3, "simp": "丶", "trad": "丶", "en": "dot", "pinyin": "diǎn", "strokes": 1, "variants": "—"}, {"id": "r4", "deck": "radicals", "num": 4, "simp": "丿", "trad": "乀 乁", "en": "slash", "pinyin": "piě", "strokes": 1, "variants": "乀 乁"}, {"id": "r5", "deck": "radicals", "num": 5, "simp": "乙", "trad": "乚 乛", "en": "second", "pinyin": "yǐ", "strokes": 1, "variants": "乚 乛"}, {"id": "r6", "deck": "radicals", "num": 6, "simp": "亅", "trad": "亅", "en": "hook", "pinyin": "gōu", "strokes": 1, "variants": "—"}, {"id": "r7", "deck": "radicals", "num": 7, "simp": "二", "trad": "二", "en": "two", "pinyin": "èr", "strokes": 2, "variants": "—"}, {"id": "r8", "deck": "radicals", "num": 8, "simp": "亠", "trad": "亠", "en": "lid", "pinyin": "tóu", "strokes": 2, "variants": "—"}, {"id": "r9", "deck": "radicals", "num": 9, "simp": "人", "trad": "亻", "en": "person", "pinyin": "rén", "strokes": 2, "variants": "亻"}, {"id": "r10", "deck": "radicals", "num": 10, "simp": "儿", "trad": "儿", "en": "legs", "pinyin": "ér", "strokes": 2, "variants": "—"}, {"id": "r11", "deck": "radicals", "num": 11, "simp": "入", "trad": "入", "en": "enter", "pinyin": "rù", "strokes": 2, "variants": "—"}, {"id": "r12", "deck": "radicals", "num": 12, "simp": "八", "trad": "丷", "en": "eight", "pinyin": "bā", "strokes": 2, "variants": "丷"}, {"id": "r13", "deck": "radicals", "num": 13, "simp": "冂", "trad": "冂", "en": "down box", "pinyin": "jiǒng", "strokes": 2, "variants": "—"}, {"id": "r14", "deck": "radicals", "num": 14, "simp": "冖", "trad": "冖", "en": "cover", "pinyin": "mì", "strokes": 2, "variants": "—"}, {"id": "r15", "deck": "radicals", "num": 15, "simp": "冫", "trad": "冫", "en": "ice", "pinyin": "bīng", "strokes": 2, "variants": "—"}, {"id": "r16", "deck": "radicals", "num": 16, "simp": "几", "trad": "几", "en": "table", "pinyin": "jī, jǐ", "strokes": 2, "variants": "—"}, {"id": "r17", "deck": "radicals", "num": 17, "simp": "凵", "trad": "凵", "en": "open box", "pinyin": "qǔ", "strokes": 2, "variants": "—"}, {"id": "r18", "deck": "radicals", "num": 18, "simp": "刀", "trad": "刂", "en": "knife", "pinyin": "dāo", "strokes": 2, "variants": "刂"}, {"id": "r19", "deck": "radicals", "num": 19, "simp": "力", "trad": "力", "en": "power", "pinyin": "lì", "strokes": 2, "variants": "—"}, {"id": "r20", "deck": "radicals", "num": 20, "simp": "勹", "trad": "勹", "en": "wrap", "pinyin": "bāo", "strokes": 2, "variants": "—"}, {"id": "r21", "deck": "radicals", "num": 21, "simp": "匕", "trad": "匕", "en": "ladle", "pinyin": "bǐ", "strokes": 2, "variants": "—"}, {"id": "r22", "deck": "radicals", "num": 22, "simp": "匚", "trad": "匚", "en": "right open box", "pinyin": "fāng", "strokes": 2, "variants": "—"}, {"id": "r23", "deck": "radicals", "num": 23, "simp": "匸", "trad": "匸", "en": "hiding enclosure", "pinyin": "xǐ", "strokes": 2, "variants": "—"}, {"id": "r24", "deck": "radicals", "num": 24, "simp": "十", "trad": "十", "en": "ten", "pinyin": "shí", "strokes": 2, "variants": "—"}, {"id": "r25", "deck": "radicals", "num": 25, "simp": "卜", "trad": "卜", "en": "divination", "pinyin": "bǔ", "strokes": 2, "variants": "—"}, {"id": "r26", "deck": "radicals", "num": 26, "simp": "卩", "trad": "卩", "en": "seal", "pinyin": "jié", "strokes": 2, "variants": "—"}, {"id": "r27", "deck": "radicals", "num": 27, "simp": "厂", "trad": "厂", "en": "cliff", "pinyin": "hàn", "strokes": 2, "variants": "—"}, {"id": "r28", "deck": "radicals", "num": 28, "simp": "厶", "trad": "厶", "en": "private", "pinyin": "sī", "strokes": 2, "variants": "—"}, {"id": "r29", "deck": "radicals", "num": 29, "simp": "又", "trad": "又", "en": "again", "pinyin": "yòu", "strokes": 2, "variants": "—"}, {"id": "r30", "deck": "radicals", "num": 30, "simp": "口", "trad": "口", "en": "mouth", "pinyin": "kǒu", "strokes": 3, "variants": "—"}, {"id": "r31", "deck": "radicals", "num": 31, "simp": "囗", "trad": "囗", "en": "enclosure", "pinyin": "wéi", "strokes": 3, "variants": "—"}, {"id": "r32", "deck": "radicals", "num": 32, "simp": "土", "trad": "土", "en": "earth", "pinyin": "tǔ", "strokes": 3, "variants": "—"}, {"id": "r33", "deck": "radicals", "num": 33, "simp": "士", "trad": "士", "en": "scholar", "pinyin": "shì", "strokes": 3, "variants": "—"}, {"id": "r34", "deck": "radicals", "num": 34, "simp": "夂", "trad": "夂", "en": "go", "pinyin": "zhī", "strokes": 3, "variants": "—"}, {"id": "r35", "deck": "radicals", "num": 35, "simp": "夊", "trad": "夊", "en": "go slowly", "pinyin": "suī", "strokes": 3, "variants": "—"}, {"id": "r36", "deck": "radicals", "num": 36, "simp": "夕", "trad": "夕", "en": "night", "pinyin": "xī", "strokes": 3, "variants": "—"}, {"id": "r37", "deck": "radicals", "num": 37, "simp": "大", "trad": "大", "en": "big", "pinyin": "dà", "strokes": 3, "variants": "—"}, {"id": "r38", "deck": "radicals", "num": 38, "simp": "女", "trad": "女", "en": "woman", "pinyin": "nǚ", "strokes": 3, "variants": "—"}, {"id": "r39", "deck": "radicals", "num": 39, "simp": "子", "trad": "子", "en": "child", "pinyin": "zǐ", "strokes": 3, "variants": "—"}, {"id": "r40", "deck": "radicals", "num": 40, "simp": "宀", "trad": "宀", "en": "roof", "pinyin": "gài", "strokes": 3, "variants": "—"}, {"id": "r41", "deck": "radicals", "num": 41, "simp": "寸", "trad": "寸", "en": "inch", "pinyin": "cùn", "strokes": 3, "variants": "—"}, {"id": "r42", "deck": "radicals", "num": 42, "simp": "小", "trad": "小", "en": "small", "pinyin": "xiǎo", "strokes": 3, "variants": "—"}, {"id": "r43", "deck": "radicals", "num": 43, "simp": "尢", "trad": "尣", "en": "lame", "pinyin": "yóu", "strokes": 3, "variants": "尣"}, {"id": "r44", "deck": "radicals", "num": 44, "simp": "尸", "trad": "尸", "en": "corpse", "pinyin": "shī", "strokes": 3, "variants": "—"}, {"id": "r45", "deck": "radicals", "num": 45, "simp": "屮", "trad": "屮", "en": "sprout", "pinyin": "chè", "strokes": 3, "variants": "—"}, {"id": "r46", "deck": "radicals", "num": 46, "simp": "山", "trad": "山", "en": "mountain", "pinyin": "shān", "strokes": 3, "variants": "—"}, {"id": "r47", "deck": "radicals", "num": 47, "simp": "川", "trad": "巛 巜", "en": "river", "pinyin": "chuān", "strokes": 3, "variants": "巛 巜"}, {"id": "r48", "deck": "radicals", "num": 48, "simp": "工", "trad": "工", "en": "work", "pinyin": "gōng", "strokes": 3, "variants": "—"}, {"id": "r49", "deck": "radicals", "num": 49, "simp": "己", "trad": "己", "en": "oneself", "pinyin": "jǐ", "strokes": 3, "variants": "—"}, {"id": "r50", "deck": "radicals", "num": 50, "simp": "巾", "trad": "巾", "en": "towel", "pinyin": "jīn", "strokes": 3, "variants": "—"}, {"id": "r51", "deck": "radicals", "num": 51, "simp": "干", "trad": "干", "en": "dry", "pinyin": "gān", "strokes": 3, "variants": "—"}, {"id": "r52", "deck": "radicals", "num": 52, "simp": "幺", "trad": "幺", "en": "thread", "pinyin": "yāo", "strokes": 3, "variants": "—"}, {"id": "r53", "deck": "radicals", "num": 53, "simp": "广", "trad": "广", "en": "shelter", "pinyin": "guǎng", "strokes": 3, "variants": "—"}, {"id": "r54", "deck": "radicals", "num": 54, "simp": "廴", "trad": "廴", "en": "stride", "pinyin": "yǐn", "strokes": 3, "variants": "—"}, {"id": "r55", "deck": "radicals", "num": 55, "simp": "廾", "trad": "廾", "en": "hands joined", "pinyin": "gǒng", "strokes": 3, "variants": "—"}, {"id": "r56", "deck": "radicals", "num": 56, "simp": "弋", "trad": "弋", "en": "shoot with a bow", "pinyin": "yì", "strokes": 3, "variants": "—"}, {"id": "r57", "deck": "radicals", "num": 57, "simp": "弓", "trad": "弓", "en": "bow", "pinyin": "gōng", "strokes": 3, "variants": "—"}, {"id": "r58", "deck": "radicals", "num": 58, "simp": "彐", "trad": "彑", "en": "snout", "pinyin": "jì", "strokes": 3, "variants": "彑"}, {"id": "r59", "deck": "radicals", "num": 59, "simp": "彡", "trad": "彡", "en": "hair", "pinyin": "shān", "strokes": 3, "variants": "—"}, {"id": "r60", "deck": "radicals", "num": 60, "simp": "彳", "trad": "彳", "en": "step", "pinyin": "chì", "strokes": 3, "variants": "—"}, {"id": "r61", "deck": "radicals", "num": 61, "simp": "心", "trad": "忄", "en": "heart", "pinyin": "xīn", "strokes": 4, "variants": "忄"}, {"id": "r62", "deck": "radicals", "num": 62, "simp": "戈", "trad": "戈", "en": "spear", "pinyin": "gē", "strokes": 4, "variants": "—"}, {"id": "r63", "deck": "radicals", "num": 63, "simp": "户", "trad": "户", "en": "door", "pinyin": "hù", "strokes": 4, "variants": "—"}, {"id": "r64", "deck": "radicals", "num": 64, "simp": "手", "trad": "扌", "en": "hand", "pinyin": "shǒu", "strokes": 4, "variants": "扌"}, {"id": "r65", "deck": "radicals", "num": 65, "simp": "支", "trad": "支", "en": "branch", "pinyin": "zhī", "strokes": 4, "variants": "—"}, {"id": "r66", "deck": "radicals", "num": 66, "simp": "攴", "trad": "攵", "en": "rap", "pinyin": "pū", "strokes": 4, "variants": "攵"}, {"id": "r67", "deck": "radicals", "num": 67, "simp": "文", "trad": "文", "en": "script", "pinyin": "wén", "strokes": 4, "variants": "—"}, {"id": "r68", "deck": "radicals", "num": 68, "simp": "斗", "trad": "斗", "en": "dipper", "pinyin": "dǒu", "strokes": 4, "variants": "—"}, {"id": "r69", "deck": "radicals", "num": 69, "simp": "斤", "trad": "斤", "en": "axe", "pinyin": "jīn", "strokes": 4, "variants": "—"}, {"id": "r70", "deck": "radicals", "num": 70, "simp": "方", "trad": "方", "en": "square", "pinyin": "fāng", "strokes": 4, "variants": "—"}, {"id": "r71", "deck": "radicals", "num": 71, "simp": "无", "trad": "无", "en": "not", "pinyin": "wú", "strokes": 4, "variants": "—"}, {"id": "r72", "deck": "radicals", "num": 72, "simp": "日", "trad": "日", "en": "sun", "pinyin": "rì", "strokes": 4, "variants": "—"}, {"id": "r73", "deck": "radicals", "num": 73, "simp": "曰", "trad": "曰", "en": "say", "pinyin": "yuē", "strokes": 4, "variants": "—"}, {"id": "r74", "deck": "radicals", "num": 74, "simp": "月", "trad": "月", "en": "moon", "pinyin": "yuè", "strokes": 4, "variants": "—"}, {"id": "r75", "deck": "radicals", "num": 75, "simp": "木", "trad": "木", "en": "tree", "pinyin": "mù", "strokes": 4, "variants": "—"}, {"id": "r76", "deck": "radicals", "num": 76, "simp": "欠", "trad": "欠", "en": "lack", "pinyin": "qiàn", "strokes": 4, "variants": "—"}, {"id": "r77", "deck": "radicals", "num": 77, "simp": "止", "trad": "止", "en": "stop", "pinyin": "zhǐ", "strokes": 4, "variants": "—"}, {"id": "r78", "deck": "radicals", "num": 78, "simp": "歹", "trad": "歹", "en": "death", "pinyin": "dǎi", "strokes": 4, "variants": "—"}, {"id": "r79", "deck": "radicals", "num": 79, "simp": "殳", "trad": "殳", "en": "weapon", "pinyin": "shū", "strokes": 4, "variants": "—"}, {"id": "r80", "deck": "radicals", "num": 80, "simp": "母", "trad": "毋", "en": "mother", "pinyin": "mǔ", "strokes": 4, "variants": "毋"}, {"id": "r81", "deck": "radicals", "num": 81, "simp": "比", "trad": "比", "en": "compare", "pinyin": "bǐ", "strokes": 4, "variants": "—"}, {"id": "r82", "deck": "radicals", "num": 82, "simp": "毛", "trad": "毛", "en": "fur", "pinyin": "máo", "strokes": 4, "variants": "—"}, {"id": "r83", "deck": "radicals", "num": 83, "simp": "氏", "trad": "氏", "en": "clan", "pinyin": "shì", "strokes": 4, "variants": "—"}, {"id": "r84", "deck": "radicals", "num": 84, "simp": "气", "trad": "气", "en": "steam", "pinyin": "qì", "strokes": 4, "variants": "—"}, {"id": "r85", "deck": "radicals", "num": 85, "simp": "水", "trad": "氵", "en": "water", "pinyin": "shuǐ", "strokes": 4, "variants": "氵"}, {"id": "r86", "deck": "radicals", "num": 86, "simp": "火", "trad": "灬", "en": "fire", "pinyin": "huǒ", "strokes": 4, "variants": "灬"}, {"id": "r87", "deck": "radicals", "num": 87, "simp": "爪", "trad": "爫", "en": "claw", "pinyin": "zhǎo", "strokes": 4, "variants": "爫"}, {"id": "r88", "deck": "radicals", "num": 88, "simp": "父", "trad": "父", "en": "father", "pinyin": "fù", "strokes": 4, "variants": "—"}, {"id": "r89", "deck": "radicals", "num": 89, "simp": "爻", "trad": "爻", "en": "lines on a trigram", "pinyin": "yáo", "strokes": 4, "variants": "—"}, {"id": "r90", "deck": "radicals", "num": 90, "simp": "爿", "trad": "爿", "en": "half of a tree trunk", "pinyin": "qiáng", "strokes": 4, "variants": "—"}, {"id": "r91", "deck": "radicals", "num": 91, "simp": "片", "trad": "片", "en": "slice", "pinyin": "piàn", "strokes": 4, "variants": "—"}, {"id": "r92", "deck": "radicals", "num": 92, "simp": "牙", "trad": "牙", "en": "tooth", "pinyin": "yá", "strokes": 4, "variants": "—"}, {"id": "r93", "deck": "radicals", "num": 93, "simp": "牛", "trad": "牜", "en": "cow", "pinyin": "niú", "strokes": 4, "variants": "牜"}, {"id": "r94", "deck": "radicals", "num": 94, "simp": "犭", "trad": "犬", "en": "dog", "pinyin": "quǎn", "strokes": 3, "variants": "犬"}, {"id": "r95", "deck": "radicals", "num": 95, "simp": "玄", "trad": "玄", "en": "profound", "pinyin": "xuán", "strokes": 5, "variants": "—"}, {"id": "r96", "deck": "radicals", "num": 96, "simp": "玉", "trad": "王", "en": "jade", "pinyin": "yù", "strokes": 5, "variants": "王"}, {"id": "r97", "deck": "radicals", "num": 97, "simp": "瓜", "trad": "瓜", "en": "melon", "pinyin": "guā", "strokes": 5, "variants": "—"}, {"id": "r98", "deck": "radicals", "num": 98, "simp": "瓦", "trad": "瓦", "en": "tile", "pinyin": "wǎ", "strokes": 5, "variants": "—"}, {"id": "r99", "deck": "radicals", "num": 99, "simp": "甘", "trad": "甘", "en": "sweet", "pinyin": "gān", "strokes": 5, "variants": "—"}, {"id": "r100", "deck": "radicals", "num": 100, "simp": "生", "trad": "生", "en": "life", "pinyin": "shēng", "strokes": 5, "variants": "—"}, {"id": "r101", "deck": "radicals", "num": 101, "simp": "用", "trad": "用", "en": "use", "pinyin": "yòng", "strokes": 5, "variants": "—"}, {"id": "r102", "deck": "radicals", "num": 102, "simp": "田", "trad": "田", "en": "field", "pinyin": "tián", "strokes": 5, "variants": "—"}, {"id": "r103", "deck": "radicals", "num": 103, "simp": "疋", "trad": "疋", "en": "cloth", "pinyin": "pǐ", "strokes": 5, "variants": "—"}, {"id": "r104", "deck": "radicals", "num": 104, "simp": "疒", "trad": "疒", "en": "ill", "pinyin": "bìng", "strokes": 5, "variants": "—"}, {"id": "r105", "deck": "radicals", "num": 105, "simp": "癶", "trad": "癶", "en": "foot steps", "pinyin": "bō", "strokes": 5, "variants": "—"}, {"id": "r106", "deck": "radicals", "num": 106, "simp": "白", "trad": "白", "en": "white", "pinyin": "bái", "strokes": 5, "variants": "—"}, {"id": "r107", "deck": "radicals", "num": 107, "simp": "皮", "trad": "皮", "en": "skin", "pinyin": "pí", "strokes": 5, "variants": "—"}, {"id": "r108", "deck": "radicals", "num": 108, "simp": "皿", "trad": "皿", "en": "dish", "pinyin": "mǐn", "strokes": 5, "variants": "—"}, {"id": "r109", "deck": "radicals", "num": 109, "simp": "目", "trad": "目", "en": "eye", "pinyin": "mù", "strokes": 5, "variants": "—"}, {"id": "r110", "deck": "radicals", "num": 110, "simp": "矛", "trad": "矛", "en": "spear", "pinyin": "máo", "strokes": 5, "variants": "—"}, {"id": "r111", "deck": "radicals", "num": 111, "simp": "矢", "trad": "矢", "en": "arrow", "pinyin": "shǐ", "strokes": 5, "variants": "—"}, {"id": "r112", "deck": "radicals", "num": 112, "simp": "石", "trad": "石", "en": "stone", "pinyin": "shí", "strokes": 5, "variants": "—"}, {"id": "r113", "deck": "radicals", "num": 113, "simp": "示", "trad": "礻", "en": "spirit", "pinyin": "shì", "strokes": 5, "variants": "礻"}, {"id": "r114", "deck": "radicals", "num": 114, "simp": "禸", "trad": "禸", "en": "track", "pinyin": "róu", "strokes": 4, "variants": "—"}, {"id": "r115", "deck": "radicals", "num": 115, "simp": "禾", "trad": "禾", "en": "grain", "pinyin": "hé", "strokes": 5, "variants": "—"}, {"id": "r116", "deck": "radicals", "num": 116, "simp": "穴", "trad": "穴", "en": "cave", "pinyin": "xuè", "strokes": 5, "variants": "—"}, {"id": "r117", "deck": "radicals", "num": 117, "simp": "立", "trad": "立", "en": "stand", "pinyin": "lì", "strokes": 5, "variants": "—"}, {"id": "r118", "deck": "radicals", "num": 118, "simp": "竹", "trad": "竹", "en": "bamboo", "pinyin": "zhú", "strokes": 6, "variants": "—"}, {"id": "r119", "deck": "radicals", "num": 119, "simp": "米", "trad": "米", "en": "rice", "pinyin": "mǐ", "strokes": 6, "variants": "—"}, {"id": "r120", "deck": "radicals", "num": 120, "simp": "纟", "trad": "糸", "en": "silk", "pinyin": "sī", "strokes": 3, "variants": "糸"}, {"id": "r121", "deck": "radicals", "num": 121, "simp": "缶", "trad": "缶", "en": "jar", "pinyin": "fǒu", "strokes": 6, "variants": "—"}, {"id": "r122", "deck": "radicals", "num": 122, "simp": "网", "trad": "罒", "en": "net", "pinyin": "wǎng", "strokes": 6, "variants": "罒"}, {"id": "r123", "deck": "radicals", "num": 123, "simp": "羊", "trad": "羊", "en": "sheep", "pinyin": "yáng", "strokes": 6, "variants": "—"}, {"id": "r124", "deck": "radicals", "num": 124, "simp": "羽", "trad": "羽", "en": "feather", "pinyin": "yǔ", "strokes": 6, "variants": "—"}, {"id": "r125", "deck": "radicals", "num": 125, "simp": "老", "trad": "老", "en": "old", "pinyin": "lǎo", "strokes": 6, "variants": "—"}, {"id": "r126", "deck": "radicals", "num": 126, "simp": "而", "trad": "而", "en": "and", "pinyin": "ér", "strokes": 6, "variants": "—"}, {"id": "r127", "deck": "radicals", "num": 127, "simp": "耒", "trad": "耒", "en": "plow", "pinyin": "lěi", "strokes": 6, "variants": "—"}, {"id": "r128", "deck": "radicals", "num": 128, "simp": "耳", "trad": "耳", "en": "ear", "pinyin": "ěr", "strokes": 6, "variants": "—"}, {"id": "r129", "deck": "radicals", "num": 129, "simp": "聿", "trad": "聿", "en": "brush", "pinyin": "yù", "strokes": 6, "variants": "—"}, {"id": "r130", "deck": "radicals", "num": 130, "simp": "肉", "trad": "肉", "en": "meat", "pinyin": "ròu", "strokes": 6, "variants": "—"}, {"id": "r131", "deck": "radicals", "num": 131, "simp": "臣", "trad": "臣", "en": "minister", "pinyin": "chén", "strokes": 6, "variants": "—"}, {"id": "r132", "deck": "radicals", "num": 132, "simp": "自", "trad": "自", "en": "oneself", "pinyin": "zì", "strokes": 6, "variants": "—"}, {"id": "r133", "deck": "radicals", "num": 133, "simp": "至", "trad": "至", "en": "arrive", "pinyin": "zhì", "strokes": 6, "variants": "—"}, {"id": "r134", "deck": "radicals", "num": 134, "simp": "臼", "trad": "臼", "en": "mortar", "pinyin": "jiù", "strokes": 6, "variants": "—"}, {"id": "r135", "deck": "radicals", "num": 135, "simp": "舌", "trad": "舌", "en": "tongue", "pinyin": "shé", "strokes": 6, "variants": "—"}, {"id": "r136", "deck": "radicals", "num": 136, "simp": "舛", "trad": "舛", "en": "contrary", "pinyin": "chuǎn", "strokes": 6, "variants": "—"}, {"id": "r137", "deck": "radicals", "num": 137, "simp": "舟", "trad": "舟", "en": "boat", "pinyin": "zhōu", "strokes": 6, "variants": "—"}, {"id": "r138", "deck": "radicals", "num": 138, "simp": "艮", "trad": "艮", "en": "stillness", "pinyin": "gèn", "strokes": 6, "variants": "—"}, {"id": "r139", "deck": "radicals", "num": 139, "simp": "色", "trad": "色", "en": "color", "pinyin": "sè", "strokes": 6, "variants": "—"}, {"id": "r140", "deck": "radicals", "num": 140, "simp": "艹", "trad": "艹", "en": "grass", "pinyin": "cǎo", "strokes": 3, "variants": "—"}, {"id": "r141", "deck": "radicals", "num": 141, "simp": "虍", "trad": "虍", "en": "tiger", "pinyin": "hǔ", "strokes": 6, "variants": "—"}, {"id": "r142", "deck": "radicals", "num": 142, "simp": "虫", "trad": "虫", "en": "insect", "pinyin": "chóng", "strokes": 6, "variants": "—"}, {"id": "r143", "deck": "radicals", "num": 143, "simp": "血", "trad": "血", "en": "blood", "pinyin": "xuě", "strokes": 6, "variants": "—"}, {"id": "r144", "deck": "radicals", "num": 144, "simp": "行", "trad": "行", "en": "walk", "pinyin": "xíng", "strokes": 6, "variants": "—"}, {"id": "r145", "deck": "radicals", "num": 145, "simp": "衣", "trad": "衣", "en": "clothes", "pinyin": "yī", "strokes": 6, "variants": "—"}, {"id": "r146", "deck": "radicals", "num": 146, "simp": "西", "trad": "西", "en": "west", "pinyin": "xī", "strokes": 6, "variants": "—"}, {"id": "r147", "deck": "radicals", "num": 147, "simp": "见", "trad": "见", "en": "see", "pinyin": "jiàn", "strokes": 4, "variants": "—"}, {"id": "r148", "deck": "radicals", "num": 148, "simp": "角", "trad": "角", "en": "horn", "pinyin": "jiǎo", "strokes": 7, "variants": "—"}, {"id": "r149", "deck": "radicals", "num": 149, "simp": "讠", "trad": "言", "en": "speech", "pinyin": "yán", "strokes": 2, "variants": "言"}, {"id": "r150", "deck": "radicals", "num": 150, "simp": "谷", "trad": "谷", "en": "valley", "pinyin": "gǔ", "strokes": 7, "variants": "—"}, {"id": "r151", "deck": "radicals", "num": 151, "simp": "豆", "trad": "豆", "en": "bean", "pinyin": "dòu", "strokes": 7, "variants": "—"}, {"id": "r152", "deck": "radicals", "num": 152, "simp": "豕", "trad": "豕", "en": "pig", "pinyin": "shǐ", "strokes": 7, "variants": "—"}, {"id": "r153", "deck": "radicals", "num": 153, "simp": "豸", "trad": "豸", "en": "badger", "pinyin": "zhì", "strokes": 7, "variants": "—"}, {"id": "r154", "deck": "radicals", "num": 154, "simp": "贝", "trad": "貝", "en": "shell", "pinyin": "bèi", "strokes": 4, "variants": "貝"}, {"id": "r155", "deck": "radicals", "num": 155, "simp": "赤", "trad": "赤", "en": "red", "pinyin": "chì", "strokes": 7, "variants": "—"}, {"id": "r156", "deck": "radicals", "num": 156, "simp": "走", "trad": "走", "en": "walk", "pinyin": "zǒu", "strokes": 7, "variants": "—"}, {"id": "r157", "deck": "radicals", "num": 157, "simp": "足", "trad": "足", "en": "foot", "pinyin": "zú", "strokes": 7, "variants": "—"}, {"id": "r158", "deck": "radicals", "num": 158, "simp": "身", "trad": "身", "en": "body", "pinyin": "shēn", "strokes": 7, "variants": "—"}, {"id": "r159", "deck": "radicals", "num": 159, "simp": "车", "trad": "車", "en": "cart", "pinyin": "chē", "strokes": 4, "variants": "車"}, {"id": "r160", "deck": "radicals", "num": 160, "simp": "辛", "trad": "辛", "en": "bitter", "pinyin": "xīn", "strokes": 7, "variants": "—"}, {"id": "r161", "deck": "radicals", "num": 161, "simp": "辰", "trad": "辰", "en": "morning", "pinyin": "chén", "strokes": 7, "variants": "—"}, {"id": "r162", "deck": "radicals", "num": 162, "simp": "辶", "trad": "辶", "en": "walk", "pinyin": "chuò", "strokes": 3, "variants": "—"}, {"id": "r163", "deck": "radicals", "num": 163, "simp": "邑", "trad": "阝", "en": "city", "pinyin": "yì", "strokes": 7, "variants": "阝"}, {"id": "r164", "deck": "radicals", "num": 164, "simp": "酉", "trad": "酉", "en": "wine", "pinyin": "yǒu", "strokes": 7, "variants": "—"}, {"id": "r165", "deck": "radicals", "num": 165, "simp": "釆", "trad": "釆", "en": "distinguish", "pinyin": "biàn", "strokes": 7, "variants": "—"}, {"id": "r166", "deck": "radicals", "num": 166, "simp": "里", "trad": "里", "en": "village", "pinyin": "lǐ", "strokes": 7, "variants": "—"}, {"id": "r167", "deck": "radicals", "num": 167, "simp": "钅", "trad": "钅", "en": "metal", "pinyin": "jīn", "strokes": 5, "variants": "—"}, {"id": "r168", "deck": "radicals", "num": 168, "simp": "长", "trad": "长", "en": "long", "pinyin": "cháng", "strokes": 4, "variants": "—"}, {"id": "r169", "deck": "radicals", "num": 169, "simp": "门", "trad": "门", "en": "gate", "pinyin": "mén", "strokes": 3, "variants": "—"}, {"id": "r170", "deck": "radicals", "num": 170, "simp": "阜", "trad": "阜", "en": "mound", "pinyin": "fù", "strokes": 8, "variants": "—"}, {"id": "r171", "deck": "radicals", "num": 171, "simp": "隶", "trad": "隶", "en": "slave", "pinyin": "lì", "strokes": 8, "variants": "—"}, {"id": "r172", "deck": "radicals", "num": 172, "simp": "隹", "trad": "隹", "en": "short-tailed bird", "pinyin": "zhuī", "strokes": 8, "variants": "—"}, {"id": "r173", "deck": "radicals", "num": 173, "simp": "雨", "trad": "雨", "en": "rain", "pinyin": "yǔ", "strokes": 8, "variants": "—"}, {"id": "r174", "deck": "radicals", "num": 174, "simp": "青", "trad": "青", "en": "blue", "pinyin": "qīng", "strokes": 8, "variants": "—"}, {"id": "r175", "deck": "radicals", "num": 175, "simp": "非", "trad": "非", "en": "wrong", "pinyin": "fēi", "strokes": 8, "variants": "—"}, {"id": "r176", "deck": "radicals", "num": 176, "simp": "面", "trad": "面", "en": "face", "pinyin": "miàn", "strokes": 9, "variants": "—"}, {"id": "r177", "deck": "radicals", "num": 177, "simp": "革", "trad": "革", "en": "leather", "pinyin": "gé", "strokes": 9, "variants": "—"}, {"id": "r178", "deck": "radicals", "num": 178, "simp": "韦", "trad": "韋", "en": "soft leather", "pinyin": "wěi", "strokes": 4, "variants": "韋"}, {"id": "r179", "deck": "radicals", "num": 179, "simp": "韭", "trad": "韭", "en": "leek", "pinyin": "jiǔ", "strokes": 9, "variants": "—"}, {"id": "r180", "deck": "radicals", "num": 180, "simp": "音", "trad": "音", "en": "sound", "pinyin": "yīn", "strokes": 9, "variants": "—"}, {"id": "r181", "deck": "radicals", "num": 181, "simp": "页", "trad": "頁", "en": "page", "pinyin": "yè", "strokes": 6, "variants": "頁"}, {"id": "r182", "deck": "radicals", "num": 182, "simp": "风", "trad": "風", "en": "wind", "pinyin": "fēng", "strokes": 4, "variants": "風"}, {"id": "r183", "deck": "radicals", "num": 183, "simp": "飞", "trad": "飛", "en": "fly", "pinyin": "fēi", "strokes": 4, "variants": "飛"}, {"id": "r184", "deck": "radicals", "num": 184, "simp": "饣", "trad": "飠 食", "en": "eat", "pinyin": "shí", "strokes": 3, "variants": "飠 食"}, {"id": "r185", "deck": "radicals", "num": 185, "simp": "首", "trad": "首", "en": "head", "pinyin": "shǒu", "strokes": 9, "variants": "—"}, {"id": "r186", "deck": "radicals", "num": 186, "simp": "香", "trad": "香", "en": "fragrant", "pinyin": "xiāng", "strokes": 9, "variants": "—"}, {"id": "r187", "deck": "radicals", "num": 187, "simp": "马", "trad": "馬", "en": "horse", "pinyin": "mǎ", "strokes": 3, "variants": "馬"}, {"id": "r188", "deck": "radicals", "num": 188, "simp": "骨", "trad": "骨", "en": "bone", "pinyin": "gǔ", "strokes": 9, "variants": "—"}, {"id": "r189", "deck": "radicals", "num": 189, "simp": "高", "trad": "高", "en": "high", "pinyin": "gāo", "strokes": 10, "variants": "—"}, {"id": "r190", "deck": "radicals", "num": 190, "simp": "髟", "trad": "髟", "en": "long hair", "pinyin": "biāo", "strokes": 10, "variants": "—"}, {"id": "r191", "deck": "radicals", "num": 191, "simp": "鬥", "trad": "鬥", "en": "fight", "pinyin": "dòu", "strokes": 10, "variants": "—"}, {"id": "r192", "deck": "radicals", "num": 192, "simp": "鬯", "trad": "鬯", "en": "sacrificial wine", "pinyin": "chàng", "strokes": 10, "variants": "—"}, {"id": "r193", "deck": "radicals", "num": 193, "simp": "鬲", "trad": "鬲", "en": "cauldron", "pinyin": "lì", "strokes": 10, "variants": "—"}, {"id": "r194", "deck": "radicals", "num": 194, "simp": "鬼", "trad": "鬼", "en": "ghost", "pinyin": "guǐ", "strokes": 9, "variants": "—"}, {"id": "r195", "deck": "radicals", "num": 195, "simp": "鱼", "trad": "魚", "en": "fish", "pinyin": "yú", "strokes": 8, "variants": "魚"}, {"id": "r196", "deck": "radicals", "num": 196, "simp": "鸟", "trad": "鳥", "en": "bird", "pinyin": "niǎo", "strokes": 5, "variants": "鳥"}, {"id": "r197", "deck": "radicals", "num": 197, "simp": "卤", "trad": "卤", "en": "salty", "pinyin": "lǔ", "strokes": 7, "variants": "—"}, {"id": "r198", "deck": "radicals", "num": 198, "simp": "鹿", "trad": "鹿", "en": "deer", "pinyin": "lù", "strokes": 11, "variants": "—"}, {"id": "r199", "deck": "radicals", "num": 199, "simp": "麦", "trad": "麥", "en": "wheat", "pinyin": "mài", "strokes": 7, "variants": "麥"}, {"id": "r200", "deck": "radicals", "num": 200, "simp": "麻", "trad": "麻", "en": "hemp", "pinyin": "má", "strokes": 11, "variants": "—"}, {"id": "r201", "deck": "radicals", "num": 201, "simp": "黄", "trad": "黄", "en": "yellow", "pinyin": "huáng", "strokes": 11, "variants": "—"}, {"id": "r202", "deck": "radicals", "num": 202, "simp": "黍", "trad": "黍", "en": "millet", "pinyin": "shǔ", "strokes": 12, "variants": "—"}, {"id": "r203", "deck": "radicals", "num": 203, "simp": "黑", "trad": "黑", "en": "black", "pinyin": "hēi", "strokes": 12, "variants": "—"}, {"id": "r204", "deck": "radicals", "num": 204, "simp": "黹", "trad": "黹", "en": "embroidery", "pinyin": "zhǐ", "strokes": 12, "variants": "—"}, {"id": "r205", "deck": "radicals", "num": 205, "simp": "黾", "trad": "黽", "en": "frog", "pinyin": "mǐn", "strokes": 8, "variants": "黽"}, {"id": "r206", "deck": "radicals", "num": 206, "simp": "鼎", "trad": "鼎", "en": "tripod", "pinyin": "dǐng", "strokes": 12, "variants": "—"}, {"id": "r207", "deck": "radicals", "num": 207, "simp": "鼓", "trad": "鼓", "en": "drum", "pinyin": "gǔ", "strokes": 13, "variants": "—"}, {"id": "r208", "deck": "radicals", "num": 208, "simp": "鼠", "trad": "鼠", "en": "rat", "pinyin": "shǔ", "strokes": 13, "variants": "—"}, {"id": "r209", "deck": "radicals", "num": 209, "simp": "鼻", "trad": "鼻", "en": "nose", "pinyin": "bí", "strokes": 14, "variants": "—"}, {"id": "r210", "deck": "radicals", "num": 210, "simp": "齐", "trad": "齐", "en": "even", "pinyin": "qí", "strokes": 6, "variants": "—"}, {"id": "r211", "deck": "radicals", "num": 211, "simp": "齿", "trad": "齿", "en": "tooth", "pinyin": "chǐ", "strokes": 8, "variants": "—"}, {"id": "r212", "deck": "radicals", "num": 212, "simp": "龙", "trad": "龙", "en": "dragon", "pinyin": "lóng", "strokes": 5, "variants": "—"}, {"id": "r213", "deck": "radicals", "num": 213, "simp": "龟", "trad": "龟", "en": "turtle", "pinyin": "guī", "strokes": 7, "variants": "—"}, {"id": "r214", "deck": "radicals", "num": 214, "simp": "龠", "trad": "龠", "en": "flute", "pinyin": "yuè", "strokes": 17, "variants": "—"}];
+    const SENTENCES = [{"cat": "GREETINGS", "simp": "你好!", "trad": "你好!", "pinyin": "Nǐ hǎo!", "phon": "Nee how!", "en": "Hello! / How are you?", "note": "Combines pronoun 你 (you) + adjective 好 (good) as the universal Mandarin greeting."}, {"cat": "GREETINGS", "simp": "你好吗?", "trad": "你好嗎?", "pinyin": "Nǐ hǎo ma?", "phon": "Nee how mah?", "en": "How are you?", "note": "Appending the final particle 吗 (ma) converts a declarative statement into a yes/no question without changing word order."}, {"cat": "GREETINGS", "simp": "我叫……", "trad": "我叫……", "pinyin": "Wǒ jiào…", "phon": "Waw jyaow…", "en": "My name is…", "note": "Uses 叫 (to be called) directly after the subject 我 (I) to introduce your name."}, {"cat": "GREETINGS", "simp": "很高兴见到你.", "trad": "很高興見到你.", "pinyin": "Hěn gāoxìng jiàndào nǐ.", "phon": "Hun gaow-sheeng jyan-daow nee.", "en": "Nice to meet you.", "note": "Adverb 很 (very) links the adjective 高兴 (happy) without needing 是; 见到 (meet/see) completes the action."}, {"cat": "GREETINGS", "simp": "好久没见.", "trad": "好久沒見.", "pinyin": "Hǎo jiǔ méi jiàn.", "phon": "How jyoe may jyan.", "en": "Long time no see.", "note": "Literally 'good long-time not see'; 没 (méi) negates past or completed events."}, {"cat": "TRAVEL & DIRECTIONS", "simp": "我去中国.", "trad": "我去中國.", "pinyin": "Wǒ qù Zhōngguó.", "phon": "Waw chyew Joong-gwaw.", "en": "I'm going to China.", "note": "Clean Subject + Verb + Object order; Chinese verbs never conjugate for person or tense."}, {"cat": "GRAMMAR BASICS", "simp": "熊猫是动物.", "trad": "熊貓是動物.", "pinyin": "Xióngmāo shì dòngwù.", "phon": "Shyoong-maow shir doong-woo.", "en": "Pandas are animals.", "note": "是 (shì, to be) equates two nouns; Chinese nouns do not take plural suffixes like '-s'."}, {"cat": "GRAMMAR BASICS", "simp": "葡萄很甜.", "trad": "葡萄很甜.", "pinyin": "Pútáo hěn tián.", "phon": "Poo-taow hun tyan.", "en": "Grapes are very sweet.", "note": "When an adjective functions as the predicate at the end of a sentence, use 很 (hěn) rather than 是 (shì)."}, {"cat": "GRAMMAR BASICS", "simp": "那件衣服太旧.", "trad": "那件衣服太舊.", "pinyin": "Nà jiàn yīfu tài jiù.", "phon": "Nah jyan ee-foo tye jyo.", "en": "That piece of clothing is too old.", "note": "Demonstrative 那 (that) requires a classifier (件 jiàn for clothing) before the noun; 太 (too) precedes the predicate adjective without 是."}, {"cat": "GRAMMAR BASICS", "simp": "他是我的老板.", "trad": "他是我的老闆.", "pinyin": "Tā shì wǒ de lǎobǎn.", "phon": "Tah shir waw duh laow-bahn.", "en": "He's my boss.", "note": "Possessive particle 的 (de) turns pronouns into possessives: 我 (I) becomes 我的 (my)."}, {"cat": "GRAMMAR BASICS", "simp": "我有很多孩子.", "trad": "我有很多孩子.", "pinyin": "Wǒ yǒu hěn duō háizi.", "phon": "Waw yo hun dwaw hi-dzuh.", "en": "I have many children.", "note": "有 (yǒu) expresses possession with a subject; without a front subject (有很多孩子), it means 'There are many children.'"}, {"cat": "GRAMMAR BASICS", "simp": "我没吃过印度菜.", "trad": "我沒吃過印度菜.", "pinyin": "Wǒ méi chī guò Yìndù cài.", "phon": "Wo may chir gwaw Een-doo tsye.", "en": "I've never eaten Indian food.", "note": "没 (méi) + Verb + aspect marker 过 (guò) expresses never having experienced something."}, {"cat": "QUESTIONS", "simp": "你说中文吗?", "trad": "你說中文嗎?", "pinyin": "Nǐ shuō Zhōngwén ma?", "phon": "Nee shwaw Joong-one mah?", "en": "Do you speak Chinese?", "note": "Yes/no questions keep standard statement order and add 吗 (ma) at the end."}, {"cat": "QUESTIONS", "simp": "你是谁?", "trad": "你是誰?", "pinyin": "Nǐ shì shéi?", "phon": "Nee shir shay?", "en": "Who are you?", "note": "Interrogative pronoun 谁 (who) stays in the exact object position where the answer will go—no fronting or inversion."}, {"cat": "QUESTIONS", "simp": "你什么时候吃饭?", "trad": "你甚麼時候吃飯?", "pinyin": "Nǐ shénme shíhòu chīfàn?", "phon": "Nee shummuh shir-ho chir-fahn?", "en": "When do you eat?", "note": "Time question phrase 什么时候 (when) sits between the subject and the verb."}, {"cat": "QUESTIONS", "simp": "厕所在哪儿?", "trad": "廁所在哪兒?", "pinyin": "Cèsuǒ zài nǎr?", "phon": "Tsuh-swaw dzye nar?", "en": "Where's the bathroom?", "note": "Location pattern: Place + 在 (located at) + 哪儿 (where)."}, {"cat": "DATES & NUMBERS", "simp": "今天几月几号?", "trad": "今天幾月幾號?", "pinyin": "Jīntiān jǐ yuè jǐ hào?", "phon": "Jin-tyan jee yweh jee how?", "en": "What is today's date?", "note": "Dates always place the larger unit (月 month) before the smaller unit (号 day); 几 (jǐ) asks 'which number'."}, {"cat": "DATES & NUMBERS", "simp": "我有两本书.", "trad": "我有兩本書.", "pinyin": "Wǒ yǒu liǎng běn shū.", "phon": "Waw yo lyahng bun shoo.", "en": "I have two books.", "note": "Use 两 (liǎng) instead of 二 (èr) whenever the number 2 precedes a classifier like 本 (běn, for bound books)."}, {"cat": "SHOPPING & DINING", "simp": "请问, 这件衣服多少钱?", "trad": "請問, 這件衣服多少錢?", "pinyin": "Qǐngwèn, zhè jiàn yīfu duōshǎo qián?", "phon": "Cheeng-one, jay jyan ee-foo dwaw-shaow chyan?", "en": "Excuse me, how much is this piece of clothing?", "note": "请问 (literally 'please ask') opens polite questions; 多少钱 (duōshǎo qián) asks price."}, {"cat": "SHOPPING & DINING", "simp": "请你给我账单.", "trad": "請你給我賬單.", "pinyin": "Qǐng nǐ gěi wǒ zhàngdān.", "phon": "Cheeng nee gay waw jahng-dahn.", "en": "Check, please.", "note": "Polite request pattern: 请 (please) + 你 (you) + 给 (give) + 我 (me) + Object."}, {"cat": "TRAVEL & DIRECTIONS", "simp": "公园离图书馆多远?", "trad": "公園離圖書館多遠?", "pinyin": "Gōngyuán lí túshūguǎn duō yuǎn?", "phon": "Goong-ywan lee too-shoo-gwahn dwaw ywan?", "en": "How far is the park from the library?", "note": "Distance inquiry: Place A + 离 (away from) + Place B + 多远 (how far)."}, {"cat": "TRAVEL & DIRECTIONS", "simp": "先直走, 再往西走.", "trad": "先直走, 再往西走.", "pinyin": "Xiān zhí zǒu, zài wàng xī zǒu.", "phon": "Shyan jir dzoe, dzye wahng she dzoe.", "en": "First go straight, and then turn west.", "note": "Sequential pattern 先…再… ('first… then…') paired with directional preposition 往 (toward)."}, {"cat": "GRAMMAR BASICS", "simp": "请你把你的护照拿给前台服务员.", "trad": "請你把你的護照拿給前台服務員.", "pinyin": "Qǐng nǐ bǎ nǐde hùzhào ná gěi qiántái fúwùyuán.", "phon": "Cheeng nee bah nee-duh hoo-jaow nah gay chyan-tye foo-woo-ywan.", "en": "Please give your passport to the front desk clerk.", "note": "Classic 把 (bǎ) structure: Subject + 把 + Object + Verb + Complement, foregrounding what happens to the object."}, {"cat": "CLASSICAL WISDOM", "simp": "知者不言, 言者不知.", "trad": "知者不言, 言者不知.", "pinyin": "Zhī zhě bù yán, yán zhě bù zhī.", "phon": "Jir juh boo yan, yan juh boo jir.", "en": "Those who know do not speak, and those who speak do not know.", "note": "Classical aphorism attributed to Lǎozǐ in the Dàodé Jīng; 者 (zhě) marks 'one who performs the action'."}];
+
+    const STATUS_META = {
+      new: { label: "Unseen", cls: "bg-slate-500/20 text-slate-200", dot: "bg-slate-400" },
+      review: { label: "Needs Review", cls: "bg-rose-500/20 text-rose-200", dot: "bg-rose-400" },
+      learning: { label: "Learning", cls: "bg-amber-500/20 text-amber-200", dot: "bg-amber-400" },
+      mastered: { label: "Mastered", cls: "bg-emerald-500/20 text-emerald-200", dot: "bg-emerald-400" }
+    };
+
+    const STORAGE_KEY = "hanzi_recall_progress_v1";
+    let progress = {};
+    try { progress = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch { progress = {}; }
+
+    let activeTab = "flashcards";
+    let activeDeck = "vocab";
+    let scriptMode = "simp";
+    let filterCat = "All";
+    let filterStatus = "all";
+    let shuffledOrder = null;
+    let currentIndex = 0;
+    let isFlipped = false;
+    let modalItem = null;
+    let quizScore = 0, quizTotal = 0, quizStreak = 0, quizAnswered = false, currentQ = null;
+
+    const saveProgress = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch {} };
+    const getStatus = id => progress[id] || "new";
+    const stripTones = s => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+    function speakZh(text) {
+      if (!("speechSynthesis" in window)) { showToast("Audio speech unavailable on this browser"); return; }
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = scriptMode === "trad" ? "zh-TW" : "zh-CN";
+      u.rate = 0.85;
+      window.speechSynthesis.speak(u);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("opacity-0", "translate-y-4");
+      clearTimeout(window._toastT);
+      window._toastT = setTimeout(() => el.classList.add("opacity-0", "translate-y-4"), 1800);
+    }
+
+    function getDeckItems() { return activeDeck === "vocab" ? VOCAB : RADICALS; }
+
+    function populateCategoryFilter() {
+      const sel = document.getElementById("category-filter");
+      if (activeDeck === "vocab") {
+        const cats = ["All", ...new Set(VOCAB.map(v => v.cat))];
+        sel.innerHTML = cats.map(c => `<option value="${esc(c)}">${c === "All" ? "All Categories (19)" : esc(c)}</option>`).join("");
+      } else {
+        sel.innerHTML = [
+          ["All", "All Strokes (1–17)"],
+          ["1-3", "1–3 Strokes"],
+          ["4-6", "4–6 Strokes"],
+          ["7-9", "7–9 Strokes"],
+          ["10+", "10+ Strokes"]
+        ].map(([v,l]) => `<option value="${v}">${l}</option>`).join("");
+      }
+      filterCat = "All";
+      sel.value = "All";
+    }
+
+    function getFiltered() {
+      const q = stripTones((document.getElementById("gallery-search")?.value || "").trim());
+      let list = getDeckItems().filter(item => {
+        if (filterStatus !== "all" && getStatus(item.id) !== filterStatus) return false;
+        if (filterCat !== "All") {
+          if (activeDeck === "vocab" && item.cat !== filterCat) return false;
+          if (activeDeck === "radicals") {
+            if (filterCat === "1-3" && item.strokes > 3) return false;
+            if (filterCat === "4-6" && (item.strokes < 4 || item.strokes > 6)) return false;
+            if (filterCat === "7-9" && (item.strokes < 7 || item.strokes > 9)) return false;
+            if (filterCat === "10+" && item.strokes < 10) return false;
+          }
+        }
+        if (activeTab === "gallery" && q) {
+          const hay = stripTones(`${item.simp} ${item.trad} ${item.en} ${item.pinyin} ${item.radical || ""} ${item.num || ""} ${item.cat || ""}`);
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      if (shuffledOrder && activeTab === "flashcards") {
+        const pos = new Map(shuffledOrder.map((id, i) => [id, i]));
+        list = list.slice().sort((a, b) => (pos.get(a.id) ?? 9999) - (pos.get(b.id) ?? 9999));
+      }
+      return list;
+    }
+
+    function updateMasteryBar() {
+      const items = getDeckItems();
+      const mastered = items.filter(i => getStatus(i.id) === "mastered").length;
+      const pct = items.length ? Math.round((mastered / items.length) * 100) : 0;
+      document.getElementById("mastery-deck-label").textContent = activeDeck === "vocab" ? "Core Vocab Mastery:" : "Radicals Mastery:";
+      document.getElementById("mastery-bar").style.width = pct + "%";
+      document.getElementById("mastery-stats").textContent = `${mastered} / ${items.length} (${pct}%)`;
+    }
+
+    function displayChar(item) {
+      if (activeDeck === "radicals") {
+        return scriptMode === "trad" && item.variants && item.variants !== "—" ? item.variants.split(" ")[0] : item.simp;
+      }
+      return scriptMode === "trad" ? item.trad : item.simp;
+    }
+
+    function renderFlashcard() {
+      const list = getFiltered();
+      const empty = document.getElementById("flashcard-empty");
+      const stage = document.getElementById("flashcard-stage");
+      if (!list.length) { empty.classList.remove("hidden"); stage.classList.add("hidden"); return; }
+      empty.classList.add("hidden"); stage.classList.remove("hidden");
+      if (currentIndex >= list.length) currentIndex = 0;
+      if (currentIndex < 0) currentIndex = list.length - 1;
+
+      const item = list[currentIndex];
+      const sm = STATUS_META[getStatus(item.id)];
+      const ch = displayChar(item);
+      document.getElementById("fc-counter").textContent = `Card ${currentIndex + 1} of ${list.length}`;
+      document.getElementById("fc-front-cat").textContent = activeDeck === "vocab" ? item.cat : `RADICAL #${item.num}`;
+      const sb = document.getElementById("fc-front-status");
+      sb.className = `rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase ${sm.cls}`;
+      sb.textContent = sm.label;
+
+      document.getElementById("fc-front-num").textContent = activeDeck === "vocab" ? item.radical : `${item.strokes} stroke${item.strokes === 1 ? "" : "s"}`;
+      const charEl = document.getElementById("fc-front-char");
+      charEl.className = `${scriptMode === "trad" ? "font-hanzi-tc" : "font-hanzi-sc"} my-2 font-bold leading-tight text-amber-50 ${ch.length >= 4 ? "text-5xl sm:text-6xl" : "text-6xl sm:text-7xl"}`;
+      charEl.textContent = ch;
+
+      const hint = document.getElementById("fc-front-hint");
+      hint.textContent = item.pinyin;
+      hint.classList.toggle("hidden", !document.getElementById("toggle-hint").checked);
+
+      // Back face
+      document.getElementById("fc-back-meta").textContent = activeDeck === "vocab" ? item.cat : `Kangxi Radical #${item.num}`;
+      document.getElementById("fc-back-en").textContent = item.en;
+      document.getElementById("fc-back-pinyin").textContent = activeDeck === "vocab" ? `${item.pinyin}  ·  (${item.phon})` : item.pinyin;
+
+      if (activeDeck === "vocab") {
+        document.getElementById("fc-back-note").textContent = item.note;
+        document.getElementById("fc-back-slot1-label").textContent = "Radical";
+        document.getElementById("fc-back-slot1").textContent = item.radical;
+        document.getElementById("fc-back-slot2-label").textContent = scriptMode === "trad" ? "Simplified" : "Traditional";
+        document.getElementById("fc-back-slot2").textContent = scriptMode === "trad" ? item.simp : item.trad;
+        document.getElementById("fc-back-alt").textContent = `${item.simp}${item.trad !== item.simp ? " / " + item.trad : ""}`;
+      } else {
+        document.getElementById("fc-back-note").textContent = `Radical #${item.num} in the 214 Kangxi radical index (${item.strokes} stroke${item.strokes === 1 ? "" : "s"}).`;
+        document.getElementById("fc-back-slot1-label").textContent = "Strokes";
+        document.getElementById("fc-back-slot1").textContent = `${item.strokes}`;
+        document.getElementById("fc-back-slot2-label").textContent = "Variants";
+        document.getElementById("fc-back-slot2").textContent = item.variants;
+        document.getElementById("fc-back-alt").textContent = `Radical #${item.num}`;
+      }
+
+      document.getElementById("fc-inner").classList.toggle("is-flipped", isFlipped);
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function rateItem(id, rating, advance = false) {
+      progress[id] = rating;
+      saveProgress();
+      updateMasteryBar();
+      showToast(`Marked as ${STATUS_META[rating].label}`);
+      if (advance) {
+        isFlipped = false;
+        const list = getFiltered();
+        if (list.length) currentIndex = (currentIndex + 1) % list.length;
+      }
+      renderFlashcard();
+      if (activeTab === "gallery") renderGallery();
+    }
+
+    function renderGallery() {
+      const list = getFiltered();
+      document.getElementById("gallery-count").textContent = `Showing ${list.length} of ${getDeckItems().length}`;
+      document.getElementById("gallery-grid").innerHTML = list.map(item => {
+        const sm = STATUS_META[getStatus(item.id)];
+        const ch = displayChar(item);
+        return `
+          <button data-item-id="${item.id}" class="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#14171f] p-3.5 text-left transition hover:-translate-y-0.5 hover:border-amber-300/50">
+            <div class="flex w-full items-start justify-between gap-2">
+              <span class="text-[10px] font-semibold uppercase tracking-wider text-rose-300">${activeDeck === "vocab" ? esc(item.radical) : "#" + item.num + " · " + item.strokes + "str"}</span>
+              <span class="h-2 w-2 rounded-full ${sm.dot}" title="${sm.label}"></span>
+            </div>
+            <div class="${scriptMode === "trad" ? "font-hanzi-tc" : "font-hanzi-sc"} my-2 text-center text-3xl font-bold text-amber-50">${esc(ch)}</div>
+            <div>
+              <p class="truncate text-xs font-semibold text-amber-100">${esc(item.en)}</p>
+              <p class="truncate text-[11px] text-slate-400">${esc(item.pinyin)}</p>
+            </div>
+          </button>`;
+      }).join("");
+
+      document.querySelectorAll("[data-item-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const found = getDeckItems().find(i => i.id === btn.dataset.itemId);
+          if (found) openModal(found);
+        });
+      });
+    }
+
+    function openModal(item) {
+      modalItem = item;
+      const ch = displayChar(item);
+      const mc = document.getElementById("modal-char");
+      mc.className = `${scriptMode === "trad" ? "font-hanzi-tc" : "font-hanzi-sc"} flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-amber-300/35 bg-black/30 font-bold text-amber-100 ${ch.length >= 4 ? "text-2xl" : "text-4xl"}`;
+      mc.textContent = ch;
+      document.getElementById("modal-meta").textContent = activeDeck === "vocab" ? item.cat : `Kangxi Radical #${item.num}`;
+      document.getElementById("modal-en").textContent = item.en;
+      document.getElementById("modal-pinyin").textContent = activeDeck === "vocab" ? `${item.pinyin}  ·  (${item.phon})` : item.pinyin;
+      document.getElementById("modal-note").textContent = activeDeck === "vocab" ? item.note : `Stroke count: ${item.strokes}. Traditional / positional variants: ${item.variants}.`;
+      document.getElementById("modal-s1-label").textContent = activeDeck === "vocab" ? "Radical" : "Strokes";
+      document.getElementById("modal-s1").textContent = activeDeck === "vocab" ? item.radical : `${item.strokes}`;
+      document.getElementById("modal-s2-label").textContent = activeDeck === "vocab" ? (scriptMode === "trad" ? "Simplified" : "Traditional") : "Variants";
+      document.getElementById("modal-s2").textContent = activeDeck === "vocab" ? (scriptMode === "trad" ? item.simp : item.trad) : item.variants;
+      const m = document.getElementById("detail-modal");
+      m.classList.remove("hidden"); m.classList.add("flex");
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderSentences(cat = "All") {
+      const sel = document.getElementById("sentence-cat-filter");
+      if (!sel.options.length) {
+        const cats = ["All", ...new Set(SENTENCES.map(s => s.cat))];
+        sel.innerHTML = cats.map(c => `<option value="${esc(c)}">${c === "All" ? "All Topics (24)" : esc(c)}</option>`).join("");
+        sel.addEventListener("change", () => renderSentences(sel.value));
+      }
+      const list = SENTENCES.filter(s => cat === "All" || s.cat === cat);
+      document.getElementById("guide-sentences").innerHTML = list.map((s, idx) => `
+        <div class="rounded-2xl border border-white/10 bg-[#14171f]/90 p-4">
+          <div class="flex items-center justify-between gap-2">
+            <span class="rounded-full border border-rose-400/30 bg-rose-500/10 px-2 py-0.5 text-[10px] font-semibold text-rose-200">${esc(s.cat)}</span>
+            <button data-speak-sent="${esc(s.simp)}" class="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-medium text-emerald-200 hover:bg-emerald-500/20">
+              <i data-lucide="volume-2" class="h-3 w-3"></i> Speak
+            </button>
+          </div>
+          <p class="font-hanzi-sc mt-2.5 text-xl font-bold text-amber-50">${esc(s.simp)}${s.trad !== s.simp ? ` <span class="font-hanzi-tc text-sm font-normal text-slate-400">(${esc(s.trad)})</span>` : ""}</p>
+          <p class="mt-1 text-xs font-medium text-rose-300">${esc(s.pinyin)} <span class="text-slate-400">· ${esc(s.phon)}</span></p>
+          <p class="mt-1 text-sm font-medium text-slate-100">${esc(s.en)}</p>
+          <p class="mt-2 border-t border-white/10 pt-2 text-[11px] leading-relaxed text-slate-400">${esc(s.note)}</p>
+        </div>`).join("");
+      document.querySelectorAll("[data-speak-sent]").forEach(b => b.addEventListener("click", () => speakZh(b.dataset.speakSent)));
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function shuffle(a) {
+      const arr = a.slice();
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function nextQuestion() {
+      const mode = document.getElementById("quiz-mode").value;
+      const pool = mode === "char-to-radical" ? VOCAB : getDeckItems();
+      const target = pool[Math.floor(Math.random() * pool.length)];
+      quizAnswered = false;
+      document.getElementById("quiz-q-badge").textContent = `Q${quizTotal + 1}`;
+      document.getElementById("quiz-feedback").classList.add("hidden");
+      const nb = document.getElementById("btn-quiz-next");
+      nb.classList.add("hidden"); nb.classList.remove("inline-flex");
+
+      const ch = scriptMode === "trad" ? (target.trad || target.simp) : target.simp;
+      const pb = document.getElementById("quiz-prompt-body");
+      const pl = document.getElementById("quiz-prompt-label");
+      const oe = document.getElementById("quiz-options");
+      let correct = "", opts = [];
+
+      if (mode === "char-to-en") {
+        pl.textContent = "Select the English meaning";
+        pb.innerHTML = `<div class="font-hanzi-sc text-6xl font-bold text-amber-50">${esc(ch)}</div><p class="mt-1 text-xs text-slate-400">${target.cat || "Radical #" + target.num}</p>`;
+        correct = target.en;
+        opts = shuffle([target, ...shuffle(pool.filter(x => x.id !== target.id)).slice(0, 3)]).map(x => ({ label: x.en, val: x.en }));
+      } else if (mode === "en-to-char") {
+        pl.textContent = "Select the matching Chinese character";
+        pb.innerHTML = `<h3 class="font-display text-3xl font-bold text-amber-50">${esc(target.en)}</h3><p class="mt-1 text-xs text-rose-300">${esc(target.pinyin)}</p>`;
+        correct = ch;
+        opts = shuffle([target, ...shuffle(pool.filter(x => x.id !== target.id)).slice(0, 3)]).map(x => {
+          const c = scriptMode === "trad" ? (x.trad || x.simp) : x.simp;
+          return { label: c, val: c, big: true };
+        });
+      } else if (mode === "char-to-pinyin") {
+        pl.textContent = "Select the correct Pinyin";
+        pb.innerHTML = `<div class="font-hanzi-sc text-6xl font-bold text-amber-50">${esc(ch)}</div><p class="mt-1 text-xs text-slate-400">${esc(target.en)}</p>`;
+        correct = target.pinyin;
+        opts = shuffle([target, ...shuffle(pool.filter(x => x.pinyin !== target.pinyin)).slice(0, 3)]).map(x => ({ label: x.pinyin, val: x.pinyin }));
+      } else {
+        pl.textContent = "Select the character's radical";
+        pb.innerHTML = `<div class="font-hanzi-sc text-6xl font-bold text-amber-50">${esc(ch)}</div><p class="mt-1 text-xs text-slate-400">${esc(target.en)} · ${esc(target.pinyin)}</p>`;
+        correct = target.radical;
+        const uniq = [...new Set(VOCAB.map(v => v.radical))].filter(r => r !== correct);
+        opts = shuffle([correct, ...shuffle(uniq).slice(0, 3)]).map(r => ({ label: r, val: r }));
+      }
+
+      currentQ = { target, correct };
+      oe.innerHTML = opts.map(o => `<button data-opt="${esc(o.val)}" class="q-opt rounded-xl border border-white/15 bg-white/5 p-3.5 text-center font-medium text-slate-100 transition hover:border-amber-300/60 hover:bg-white/10 ${o.big ? "font-hanzi-sc text-3xl" : "text-sm"}">${esc(o.label)}</button>`).join("");
+      oe.querySelectorAll(".q-opt").forEach(b => b.addEventListener("click", () => answerQ(b)));
+    }
+
+    function answerQ(btn) {
+      if (quizAnswered || !currentQ) return;
+      quizAnswered = true;
+      quizTotal++;
+      const ok = btn.dataset.opt === currentQ.correct;
+      if (ok) { quizScore++; quizStreak++; progress[currentQ.target.id] = getStatus(currentQ.target.id) === "learning" ? "mastered" : "learning"; }
+      else { quizStreak = 0; progress[currentQ.target.id] = "review"; }
+      saveProgress(); updateMasteryBar();
+      document.getElementById("quiz-score").textContent = `${quizScore} / ${quizTotal}`;
+      document.getElementById("quiz-streak").textContent = `${quizStreak} 🔥`;
+      document.querySelectorAll(".q-opt").forEach(b => {
+        b.disabled = true;
+        if (b.dataset.opt === currentQ.correct) b.className = "q-opt rounded-xl border border-emerald-400 bg-emerald-500/20 p-3.5 text-center text-sm font-semibold text-emerald-100";
+        else if (b === btn && !ok) b.className = "q-opt rounded-xl border border-rose-400 bg-rose-500/20 p-3.5 text-center text-sm font-semibold text-rose-100";
+        else b.classList.add("opacity-40");
+      });
+      const fb = document.getElementById("quiz-feedback");
+      fb.classList.remove("hidden");
+      fb.className = ok ? "mt-4 rounded-xl border border-emerald-400/40 bg-emerald-500/10 p-3.5 text-xs text-emerald-100" : "mt-4 rounded-xl border border-rose-400/40 bg-rose-500/10 p-3.5 text-xs text-rose-100";
+      fb.innerHTML = `<strong>${ok ? "Correct!" : "Not quite."}</strong> <span class="font-hanzi-sc text-sm">${esc(currentQ.target.simp)}</span> (${esc(currentQ.target.pinyin)}) — ${esc(currentQ.target.en)}.`;
+      const nb = document.getElementById("btn-quiz-next");
+      nb.classList.remove("hidden"); nb.classList.add("inline-flex");
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      ["flashcards", "quiz", "gallery", "guide"].forEach(t => document.getElementById("view-" + t).classList.toggle("hidden", t !== tab));
+      document.getElementById("shared-controls").classList.toggle("hidden", tab === "guide");
+      if (tab === "flashcards") renderFlashcard();
+      if (tab === "gallery") renderGallery();
+      if (tab === "quiz" && !currentQ) nextQuestion();
+      if (tab === "guide") renderSentences();
+    }
+
+    // Bind events
+    document.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+    document.querySelectorAll(".deck-btn").forEach(b => b.addEventListener("click", () => {
+      activeDeck = b.dataset.deck;
+      document.querySelectorAll(".deck-btn").forEach(x => x.classList.toggle("active", x.dataset.deck === activeDeck));
+      shuffledOrder = null; currentIndex = 0; isFlipped = false; currentQ = null;
+      populateCategoryFilter(); updateMasteryBar();
+      if (activeTab === "flashcards") renderFlashcard();
+      if (activeTab === "gallery") renderGallery();
+      if (activeTab === "quiz") nextQuestion();
+    }));
+    document.getElementById("script-mode").addEventListener("change", e => {
+      scriptMode = e.target.value;
+      if (activeTab === "flashcards") renderFlashcard();
+      if (activeTab === "gallery") renderGallery();
+      if (activeTab === "quiz") nextQuestion();
+    });
+    document.getElementById("category-filter").addEventListener("change", e => {
+      filterCat = e.target.value; currentIndex = 0; isFlipped = false;
+      if (activeTab === "flashcards") renderFlashcard();
+      if (activeTab === "gallery") renderGallery();
+    });
+    document.getElementById("status-filter").addEventListener("change", e => {
+      filterStatus = e.target.value; currentIndex = 0; isFlipped = false;
+      if (activeTab === "flashcards") renderFlashcard();
+      if (activeTab === "gallery") renderGallery();
+    });
+    document.getElementById("toggle-hint").addEventListener("change", renderFlashcard);
+    document.getElementById("gallery-search").addEventListener("input", renderGallery);
+    document.getElementById("quiz-mode").addEventListener("change", nextQuestion);
+    document.getElementById("btn-quiz-next").addEventListener("click", nextQuestion);
+
+    document.getElementById("fc-inner").addEventListener("click", e => {
+      if (e.target.closest("#fc-speak-btn")) return;
+      isFlipped = !isFlipped;
+      document.getElementById("fc-inner").classList.toggle("is-flipped", isFlipped);
+    });
+    document.getElementById("fc-speak-btn").addEventListener("click", e => {
+      e.stopPropagation();
+      const list = getFiltered();
+      if (list[currentIndex]) speakZh(list[currentIndex].simp);
+    });
+    document.getElementById("btn-shuffle").addEventListener("click", () => {
+      shuffledOrder = shuffle(getDeckItems().map(i => i.id));
+      currentIndex = 0; isFlipped = false;
+      renderFlashcard(); showToast("Deck shuffled");
+    });
+    document.getElementById("btn-prev").addEventListener("click", () => {
+      const list = getFiltered(); if (!list.length) return;
+      currentIndex = (currentIndex - 1 + list.length) % list.length; isFlipped = false; renderFlashcard();
+    });
+    document.getElementById("btn-next").addEventListener("click", () => {
+      const list = getFiltered(); if (!list.length) return;
+      currentIndex = (currentIndex + 1) % list.length; isFlipped = false; renderFlashcard();
+    });
+    document.querySelectorAll("[data-rate]").forEach(b => b.addEventListener("click", () => {
+      const list = getFiltered(); if (list[currentIndex]) rateItem(list[currentIndex].id, b.dataset.rate, true);
+    }));
+    document.getElementById("modal-close").addEventListener("click", () => {
+      const m = document.getElementById("detail-modal"); m.classList.add("hidden"); m.classList.remove("flex");
+    });
+    document.getElementById("detail-modal").addEventListener("click", e => {
+      if (e.target.id === "detail-modal") { e.target.classList.add("hidden"); e.target.classList.remove("flex"); }
+    });
+    document.getElementById("modal-speak").addEventListener("click", () => { if (modalItem) speakZh(modalItem.simp); });
+    document.querySelectorAll("[data-modal-rate]").forEach(b => b.addEventListener("click", () => {
+      if (!modalItem) return;
+      rateItem(modalItem.id, b.dataset.modalRate, false);
+    }));
+    document.getElementById("btn-reset-open").addEventListener("click", () => {
+      const m = document.getElementById("reset-modal"); m.classList.remove("hidden"); m.classList.add("flex");
+    });
+    document.getElementById("btn-reset-cancel").addEventListener("click", () => {
+      const m = document.getElementById("reset-modal"); m.classList.add("hidden"); m.classList.remove("flex");
+    });
+    document.getElementById("btn-reset-confirm").addEventListener("click", () => {
+      progress = {}; saveProgress(); quizScore = 0; quizTotal = 0; quizStreak = 0;
+      document.getElementById("quiz-score").textContent = "0 / 0";
+      document.getElementById("quiz-streak").textContent = "0 🔥";
+      updateMasteryBar(); renderFlashcard();
+      if (activeTab === "gallery") renderGallery();
+      const m = document.getElementById("reset-modal"); m.classList.add("hidden"); m.classList.remove("flex");
+      showToast("Progress reset");
+    });
+
+    window.addEventListener("keydown", e => {
+      if (activeTab !== "flashcards" || e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+      if (e.code === "Space") { e.preventDefault(); isFlipped = !isFlipped; document.getElementById("fc-inner").classList.toggle("is-flipped", isFlipped); }
+      if (e.key === "ArrowRight") document.getElementById("btn-next").click();
+      if (e.key === "ArrowLeft") document.getElementById("btn-prev").click();
+      const list = getFiltered();
+      if (list[currentIndex]) {
+        if (e.key === "1") rateItem(list[currentIndex].id, "review", true);
+        if (e.key === "2") rateItem(list[currentIndex].id, "learning", true);
+        if (e.key === "3") rateItem(list[currentIndex].id, "mastered", true);
+      }
+    });
+
+    // Init
+    populateCategoryFilter();
+    updateMasteryBar();
+    renderFlashcard();
+    if (window.lucide) lucide.createIcons();
+  </script>
+</body>
+</html>
